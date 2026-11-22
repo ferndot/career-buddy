@@ -7,6 +7,7 @@ import logging
 from collections.abc import Iterable
 from pathlib import Path
 
+from career_buddy.adapters.storage.file_lock import exclusive
 from career_buddy.domain.events import (
     DuplicateDismissed,
     Event,
@@ -81,28 +82,60 @@ def _decode(record: dict[str, object]) -> Event | None:
     return None
 
 
+def split_complete(data: bytes) -> tuple[list[bytes], int]:
+    """The finished lines at the start of `data` and the bytes they take. An unfinished last line stays out, and with it the bytes of a split multi-byte character."""
+    end = data.rfind(b"\n") + 1
+    return [line for line in data[:end].splitlines() if line.strip()], end
+
+
+def _parse(line: bytes) -> Event | None:
+    try:
+        return _decode(json.loads(line))
+    except (ValueError, KeyError, TypeError):  # a torn line (bad JSON or UTF-8, or missing fields); `append` ended it, so it is a whole line of garbage now
+        log.warning("Skipping a line that is not JSON: %r", line[:80])
+        return None
+
+
 class JsonlEventLog:
+    """One log per process. Appends are locked, so processes sharing the file never mix lines. `tail` returns what other processes appended."""
+
     def __init__(self, path: Path) -> None:
         self._path = path
-        self._offset = 0  # bytes before it were read by replay or tail
+        self._lock = path.with_name(path.name + ".lock")
+        self._offset = 0  # bytes before it were returned by `tail`, or are this process's own appends
+        self._foreign: list[Event] = []  # events of other processes met while appending, for the next `tail`
         path.parent.mkdir(parents=True, exist_ok=True)
 
     def append(self, event: Event) -> None:
-        with self._path.open("a", encoding="utf-8") as handle:
-            handle.write(json.dumps(_encode(event), ensure_ascii=False) + "\n")
+        line = (json.dumps(_encode(event), ensure_ascii=False) + "\n").encode("utf-8")
+        with exclusive(self._lock):
+            self._foreign += self._read_new()  # their lines come before ours in the file
+            size = self._path.stat().st_size if self._path.exists() else 0
+            data = (b"\n" if self._offset < size else b"") + line  # an unfinished line left by a dead writer is ended, so ours stays whole
+            with self._path.open("ab") as handle:
+                handle.write(data)
+                handle.flush()
+            self._offset = size + len(data)
 
     def replay(self) -> Iterable[Event]:
-        """Every event in the file from the start. Later `tail` calls continue from where this ends."""
-        self._offset = 0
-        return self.tail()
+        """Every event in the file, from the start. It does not move the point `tail` continues from."""
+        return self._read(0)[0]
 
     def tail(self) -> list[Event]:
-        """The events written since the last replay or tail. A last line still being written is left for the next call."""
-        if not self._path.exists() or self._path.stat().st_size <= self._offset:
-            return []
+        """The events other processes appended since the last `tail`; this process's own appends are never returned. A line still being written waits."""
+        found, self._foreign = [*self._foreign, *self._read_new()], []
+        return found
+
+    def _read_new(self) -> list[Event]:
+        events, used = self._read(self._offset)
+        self._offset += used
+        return events
+
+    def _read(self, start: int) -> tuple[list[Event], int]:
+        """The events from byte `start`, and the bytes used."""
+        if not self._path.exists() or self._path.stat().st_size <= start:
+            return [], 0
         with self._path.open("rb") as handle:
-            handle.seek(self._offset)
-            data = handle.read()
-        complete = data[: data.rfind(b"\n") + 1]  # the bytes of a split multi-byte character stay in the unfinished part
-        self._offset += len(complete)
-        return [event for line in complete.splitlines() if line.strip() and (event := _decode(json.loads(line))) is not None]
+            handle.seek(start)
+            lines, used = split_complete(handle.read())
+        return [event for line in lines if (event := _parse(line)) is not None], used

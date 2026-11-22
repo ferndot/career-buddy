@@ -15,10 +15,11 @@ from mcp.server.stdio import stdio_server
 
 from career_buddy.composition import App, build_app, new_jobs
 from career_buddy.mcp_server.fact_tools import FACT_TOOLS
+from career_buddy.mcp_server.fact_writes import FACT_WRITES
 from career_buddy.mcp_server.registry import Registry
 from career_buddy.paths import default_data_dir
 
-TOOLS = Registry(FACT_TOOLS)
+TOOLS = Registry([*FACT_TOOLS, *FACT_WRITES])
 
 
 def career_server(app: Callable[[], App]) -> Server:

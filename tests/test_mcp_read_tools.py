@@ -56,8 +56,8 @@ def test_the_server_lists_the_read_tools(mcp: McpClient) -> None:
     assert set(READ_TOOLS) <= {tool.name for tool in mcp.tools()}
 
 
-def test_every_listed_tool_is_read_only(mcp: McpClient) -> None:
-    assert all(tool.annotations is not None and tool.annotations.read_only_hint is True for tool in mcp.tools())
+def test_every_read_tool_is_read_only(mcp: McpClient) -> None:
+    assert all(tool.annotations is not None and tool.annotations.read_only_hint is True for tool in mcp.tools() if tool.name in READ_TOOLS)
 
 
 def test_no_read_tool_takes_a_dry_run_argument(mcp: McpClient) -> None:

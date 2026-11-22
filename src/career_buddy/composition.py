@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+import asyncio
 import os
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -51,11 +52,13 @@ class App:
     chat_tools: ChatTools
     log: JsonlEventLog
     projector: Projector
+    _refreshing: asyncio.Lock = field(default_factory=asyncio.Lock, repr=False)  # one catch-up at a time, so none reads half-projected facts
 
     async def refresh(self) -> None:
         """Project the events that other processes appended since the log was last read."""
-        for event in self.log.tail():
-            await self.projector.project(event)
+        async with self._refreshing:
+            for event in self.log.tail():
+                await self.projector.project(event)
 
 
 def object_store(data_dir: Path) -> ObjectStore:
@@ -106,7 +109,7 @@ async def build_app(
     imports = ImportService(log, projector, extractor, file_readers, store,
                             jobs, background=model is not None)  # a model call is slow, the heuristic is not
     # Projection rebuild: the log is the truth, the graph is derived from it.
-    for event in log.replay():
+    for event in log.tail():  # the first tail is the whole log
         await projector.project(event)
 
     renderers = {

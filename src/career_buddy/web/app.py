@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 import os
-from collections.abc import AsyncIterator, Awaitable, Sequence
+from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
 from contextlib import asynccontextmanager
 from pathlib import Path, PurePosixPath
 from dataclasses import asdict
@@ -148,6 +148,13 @@ def create_app(
 
     def app() -> App:
         return state["app"]
+
+    @api.middleware("http")
+    async def catch_up(request: Request, call_next: Callable[[Request], Awaitable[Response]]) -> Response:
+        """Another process (the stdio MCP server) may have written since the last request, so project its events first."""
+        if request.url.path.startswith("/api/"):
+            await app().refresh()
+        return await call_next(request)
 
     @api.exception_handler(FactNotFound)
     def not_found(_: Request, error: FactNotFound) -> JSONResponse:
