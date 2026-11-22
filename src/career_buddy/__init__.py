@@ -15,6 +15,10 @@ def install_browser() -> int:
 def main() -> None:
     if sys.argv[1:] == ["install-browser"]:
         raise SystemExit(install_browser())
+    if sys.argv[1:] == ["mcp"]:
+        from career_buddy.mcp_server.server import main as serve_mcp
+
+        return serve_mcp()
 
     import uvicorn
 

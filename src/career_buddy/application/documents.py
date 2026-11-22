@@ -5,7 +5,8 @@ from __future__ import annotations
 import asyncio
 import re
 from collections.abc import Callable
-from dataclasses import dataclass, field, replace
+from dataclasses import asdict, dataclass, field, replace
+from typing import Any
 
 from career_buddy.application.ports import (
     DocumentRenderer, FactView, LLMUnavailable, MergedView, MissingInputs, Rewriter, TextReader,
@@ -19,7 +20,7 @@ from career_buddy.domain.profile import Profile, assemble_profile
 from career_buddy.domain.rewording import verify_rewording
 from career_buddy.domain.slots import fact_texts
 from career_buddy.domain.tailoring import Report, apply_overrides, override_paragraphs, tailor
-from career_buddy.domain.templates import TemplateSpec, build_document, get_template, position_heading
+from career_buddy.domain.templates import TEMPLATES, TemplateSpec, build_document, get_template, position_heading
 from career_buddy.domain.written import WrittenDocument, to_document
 
 
@@ -82,6 +83,15 @@ class Tailored:
 class _NoMerges:
     async def absorbed(self) -> dict:
         return {}
+
+
+def template_catalog(formats: list[str]) -> list[dict[str, Any]]:
+    """Every template as JSON, with the formats the app can render. `GET /api/templates` and the MCP `list_templates` tool return this."""
+    return [{"id": t.id, "kind": t.kind, "label": t.label,
+             "formats": formats, "required": list(t.required), "optional": list(t.optional),
+             "sections": [label for _, label in t.sections], "layout": asdict(t.layout), "instructions": t.instructions,
+             "styles": [asdict(s) for s in t.styles], "ats_safe": t.ats_safe}
+            for t in TEMPLATES]
 
 
 class DocumentService:

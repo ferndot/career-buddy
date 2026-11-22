@@ -84,6 +84,7 @@ def _decode(record: dict[str, object]) -> Event | None:
 class JsonlEventLog:
     def __init__(self, path: Path) -> None:
         self._path = path
+        self._offset = 0  # bytes before it were read by replay or tail
         path.parent.mkdir(parents=True, exist_ok=True)
 
     def append(self, event: Event) -> None:
@@ -91,8 +92,17 @@ class JsonlEventLog:
             handle.write(json.dumps(_encode(event), ensure_ascii=False) + "\n")
 
     def replay(self) -> Iterable[Event]:
-        if not self._path.exists():
-            return
-        for line in self._path.read_text(encoding="utf-8").splitlines():
-            if line.strip() and (event := _decode(json.loads(line))) is not None:
-                yield event
+        """Every event in the file from the start. Later `tail` calls continue from where this ends."""
+        self._offset = 0
+        return self.tail()
+
+    def tail(self) -> list[Event]:
+        """The events written since the last replay or tail. A last line still being written is left for the next call."""
+        if not self._path.exists() or self._path.stat().st_size <= self._offset:
+            return []
+        with self._path.open("rb") as handle:
+            handle.seek(self._offset)
+            data = handle.read()
+        complete = data[: data.rfind(b"\n") + 1]  # the bytes of a split multi-byte character stay in the unfinished part
+        self._offset += len(complete)
+        return [event for line in complete.splitlines() if line.strip() and (event := _decode(json.loads(line))) is not None]

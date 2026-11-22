@@ -49,6 +49,13 @@ class App:
     llm: LLMConnections
     rules: WritingRulesStore
     chat_tools: ChatTools
+    log: JsonlEventLog
+    projector: Projector
+
+    async def refresh(self) -> None:
+        """Project the events that other processes appended since the log was last read."""
+        for event in self.log.tail():
+            await self.projector.project(event)
 
 
 def object_store(data_dir: Path) -> ObjectStore:
@@ -111,4 +118,4 @@ async def build_app(
     edits = EditService(log, projector, jobs, extractor)
     queries = CareerQueries(projector, jobs, skill_matcher=skill_candidates, reviewer=current("reviewer"))
     return App(imports, edits, queries, documents,
-               SavedDocuments(store, documents, HtmlCodec(stored_html, document_css, read_slots, read_document), generation), generation, llm, rules, ChatTools(queries, edits, source_removed))
+               SavedDocuments(store, documents, HtmlCodec(stored_html, document_css, read_slots, read_document), generation), generation, llm, rules, ChatTools(queries, edits, source_removed), log, projector)

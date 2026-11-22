@@ -34,12 +34,12 @@ from career_buddy.application.ports import (
     UnreadableDocument,
     UnsupportedFileType,
 )
+from career_buddy.application.documents import template_catalog
 from career_buddy.application.generation import UngroundedDraft
 from career_buddy.application.saved_documents import NoSource, SavedDocumentNotFound
 from career_buddy.application.services import fact_json
 from career_buddy.composition import App, build_app, new_jobs
 from career_buddy.domain.model import FactKind, InvalidFact
-from career_buddy.domain.templates import TEMPLATES
 from career_buddy.web.chat_routes import chat_router
 from career_buddy.web.document_routes import document_router
 from career_buddy.web.llm_routes import llm_router
@@ -283,11 +283,7 @@ def create_app(
 
     @api.get("/api/templates")
     async def templates() -> list[dict[str, Any]]:
-        return [{"id": t.id, "kind": t.kind, "label": t.label,
-                 "formats": app().documents.formats, "required": list(t.required), "optional": list(t.optional),
-                 "sections": [label for _, label in t.sections], "layout": asdict(t.layout), "instructions": t.instructions,
-                 "styles": [asdict(s) for s in t.styles], "ats_safe": t.ats_safe}
-                for t in TEMPLATES]
+        return template_catalog(app().documents.formats)
 
     @api.get("/api/profile")
     async def profile() -> dict[str, Any]:
