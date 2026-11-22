@@ -2,7 +2,7 @@
 
 from hypothesis import given, strategies as st
 
-from career_buddy.domain.text import SKILL_SEPARATORS, split_skills
+from career_buddy.domain.text import SKILL_SEPARATORS, brackets_balanced, split_skills
 
 
 def test_commas_semicolons_pipes_bullets_and_pdf_glyphs_all_separate_skills() -> None:
@@ -31,5 +31,5 @@ def test_slashes_and_hyphens_inside_a_name_are_kept() -> None:
 def test_no_skill_is_empty_or_holds_a_top_level_separator(line: str) -> None:
     skills = split_skills(line)
     assert all(s and s == s.strip() for s in skills)
-    assert all(not any(ch in SKILL_SEPARATORS for ch in s) or "(" in s for s in skills)
+    assert all(brackets_balanced(s) for s in skills if any(ch in SKILL_SEPARATORS for ch in s))
     assert len(skills) == len({s for s in skills})

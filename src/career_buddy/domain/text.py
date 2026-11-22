@@ -21,13 +21,24 @@ def split_bullets(text: str) -> tuple[tuple[str, ...], str]:
 SKILL_SEPARATORS = frozenset(",;|*•·•�")
 
 
+def brackets_balanced(text: str) -> bool:
+    depth = 0
+    for ch in text:
+        depth += (ch in "([") - (ch in ")]")
+        if depth < 0:
+            return False
+    return depth == 0
+
+
 def split_skills(line: str) -> list[str]:
-    """One line of a skills section as separate skills. Separators inside brackets stay put: "Python (3.11, pandas)"."""
+    """One line of a skills section as separate skills. Separators inside balanced brackets stay put: "Python (3.11, pandas)"."""
+    protect = brackets_balanced(line)  # an unclosed bracket protects nothing
     items: list[str] = []
     current: list[str] = []
     depth = 0
     for ch in line:
-        depth = depth + 1 if ch in "([" else max(0, depth - 1) if ch in ")]" else depth
+        if protect:
+            depth = depth + 1 if ch in "([" else max(0, depth - 1) if ch in ")]" else depth
         if ch in SKILL_SEPARATORS and depth == 0:
             items.append("".join(current))
             current = []
