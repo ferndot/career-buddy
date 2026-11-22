@@ -35,7 +35,7 @@ These rules are non-negotiable. Autonomous agents and human contributors must fo
 8. **Property-Based Testing (Hypothesis) & Mutation Testing (Mutmut)**:
    - Domain models, state machines, parsers, and health algorithms must maintain generative property tests (`@given(...)`).
    - Core domain modules must maintain a minimum 80% mutation kill score under `mutmut`.
-   - Governed by ADR-0009.
+   - Governed by ADR-0010.
 
 <!-- BEGIN CUSTOM INVARIANTS -->
 <!-- END CUSTOM INVARIANTS -->
@@ -84,8 +84,8 @@ A backlog task or feature may only be transitioned to `refined/` and pulled into
 1. **Task Metadata Complete**: Task frontmatter contains `id`, `title`, `status: Refined`, `target_bc`, and explicit dependencies.
 2. **Governing Artifacts Linked**: Reference PRD in `docs/project/product/accepted/`, Persona in `docs/project/user_stories/PERSONAS.md`, and governing ADRs in `docs/project/adrs/accepted/` are cited.
 3. **Executable BDD Specification**: Governing user story in `docs/project/user_stories/accepted/` provides executable Gherkin scenarios (`Given ... When ... Then`) whose test setup is achievable strictly through public frontdoors without backdoor tampering (ADR-0006).
-4. **Generative Property Invariants Identified**: Core domain state spaces, combinatorial parsers, and health algorithms identify invariant properties for Hypothesis `@given(...)` testing (ADR-0009).
-5. **Mutation Testing Scope Defined**: Target modules for Mutmut mutation testing identified with target >=80% mutant kill score (ADR-0009).
+4. **Generative Property Invariants Identified**: Core domain state spaces, combinatorial parsers, and health algorithms identify invariant properties for Hypothesis `@given(...)` testing (ADR-0010).
+5. **Mutation Testing Scope Defined**: Target modules for Mutmut mutation testing identified with target >=80% mutant kill score (ADR-0010).
 6. **INVEST Criteria Satisfied**: Validated as a thin vertical slice (Independent, Negotiable, Valuable, Estimable, Small [<500 lines per file], Testable) with zero speculative horizontal layers.
 7. **Documentation Review**: Relevant existing documentation in `docs/` reviewed to prevent conflicting conventions.
 
@@ -97,8 +97,8 @@ Work is complete and ready for integration into `main` only when:
 
 1. **Blackbox Frontdoor Verification**: 100% test pass rate (`uv run pytest`) verifying observable contracts through public frontdoors with zero private mock backdoors (ADR-0003).
 2. **Executable BDD Scenarios Passing**: All Gherkin acceptance criteria executed via `pytest-bdd` pass cleanly without mock backdoors (ADR-0006).
-3. **Hypothesis Property Tests Passing**: Generative property tests verify domain invariants across randomized inputs without shrinking failures (ADR-0009).
-4. **Mutmut Mutation Score Attained**: Target domain modules achieve >=80% mutant kill score under `mutmut` (ADR-0009).
+3. **Hypothesis Property Tests Passing**: Generative property tests verify domain invariants across randomized inputs without shrinking failures (ADR-0010).
+4. **Mutmut Mutation Score Attained**: Target domain modules achieve >=80% mutant kill score under `mutmut` (ADR-0010).
 5. **Codebase Health Check**: `uv run spec-ops health` reports 0 file limit violations (<500 lines) and 0 proactive warnings (<400 lines), and verifies `PRIORITY.md` sync (ADR-0002).
 6. **Lockfile Integrity**: `uv lock --check` passes cleanly without unstaged dependency drifts.
 7. **Documentation Integrity (Diataxis)**:

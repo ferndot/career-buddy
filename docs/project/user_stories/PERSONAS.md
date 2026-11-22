@@ -39,3 +39,15 @@ Archetypes representing the core users, operators, and storytellers interacting 
   - PR review fatigue and opaque autonomous changes.
 - **Goals with this platform**:
   - Seamless worktree takeover and transparent code provenance.
+
+---
+
+## 5. Job seeker
+- **Role**: Person looking for work who keeps their career facts in CareerBuddy.
+- **Pain Points**:
+  - Does not want to write HTML to have a portfolio site.
+  - Hand-built sites drift from their real career history.
+  - Fears losing edits, or publishing something by accident.
+- **Goals with this platform**:
+  - A portfolio site built from their career facts and edited by hand where needed.
+  - Published, only when they confirm, to a folder or a git repo that their site host deploys.

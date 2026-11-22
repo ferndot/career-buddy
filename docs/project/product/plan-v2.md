@@ -304,6 +304,6 @@ Three steps across the top: **Import, Edit, Create**.
 - xhtml2pdf: svglib is LGPL-3.0+.
 - fpdf2: LGPL-3.0.
 - PyMuPDF: AGPL.
-- Tiptap: wrong shape for this app. (GrapesJS, BSD-3, was accepted later for the Edit step, vendored and locked to ATS-safe blocks.)
+- Tiptap: wrong shape for this app. (GrapesJS, BSD-3, was accepted later for the Edit step, vendored and locked to ATS-safe blocks.) *Note 2026-11-19: for Sites, superseded by ADR-0012 (proposed): GrapesJS core, lazy-loaded.*
 - Jinja2: not needed.
 - networkx, rustworkx, rapidfuzz: not needed yet (see D7).
