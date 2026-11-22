@@ -36,7 +36,7 @@ def career_server(app: Callable[[], App]) -> Server:
 
 async def serve(data_dir: Path) -> None:
     async with stdio_server() as (read, write):  # while serving, fd 1 points at stderr, so a stray print cannot reach the protocol
-        career = await build_app(data_dir, new_jobs())
+        career = await build_app(data_dir, new_jobs(data_dir))
         server = career_server(lambda: career)
         await server.run(read, write, server.create_initialization_options())
 

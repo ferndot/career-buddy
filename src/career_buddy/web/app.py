@@ -121,7 +121,7 @@ def create_app(
     state: dict[str, App] = {}
     job_fetcher = job_fetcher or JobLinkFetcher()
     source_log = SourceLog()
-    jobs = new_jobs(source_log.start)
+    jobs = new_jobs(data_dir, source_log.start)
 
     async def rebuild() -> None:
         state["app"] = await build_app(data_dir, jobs, llm_transport, renderers, page_counter, source_log.drop)

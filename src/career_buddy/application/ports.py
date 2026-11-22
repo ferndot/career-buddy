@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable, Iterable, Sequence
+from contextlib import AbstractContextManager
 from dataclasses import dataclass
 from typing import Literal, Protocol
 
@@ -172,3 +173,15 @@ class JobStore(Protocol):
     def delete(self, source: str) -> None: ...
 
     def all(self) -> dict[str, JobState]: ...
+
+
+class SourceLeases(Protocol):
+    """One lease per source across processes. The lease is held for the `with` block, and a held one raises SourceBusy."""
+
+    def hold(self, source: str) -> AbstractContextManager[None]: ...
+
+
+class JobStatusFiles(Protocol):
+    """The running job's step and progress where other processes can read it. `state` is running, done or failed."""
+
+    def write(self, source: str, step: str, progress: int | None, state: str) -> None: ...

@@ -16,6 +16,8 @@ from career_buddy.adapters.graph.redstring_graph import RedstringFactGraph
 from career_buddy.adapters.inference.heuristic import HeuristicExtractor
 from career_buddy.adapters.inference.connections import LLMConnections
 from career_buddy.adapters.jobs.memory_jobs import InMemoryJobStore
+from career_buddy.adapters.jobs.source_lease import SourceLeases
+from career_buddy.adapters.jobs.status_file import StatusFiles
 from career_buddy.adapters.outputs.render_docx import DocxRenderer
 from career_buddy.adapters.outputs.render_html import HtmlRenderer, document_css, stored_html
 from career_buddy.adapters.outputs.render_markdown import MarkdownRenderer
@@ -72,9 +74,10 @@ def object_store(data_dir: Path) -> ObjectStore:
     raise ValueError(f"CAREER_BUDDY_STORAGE must be 'local' or 's3', not {kind!r}")
 
 
-def new_jobs(on_start: Callable[[str], None] = lambda source: None) -> SourceJobs:
+def new_jobs(data_dir: Path, on_start: Callable[[str], None] = lambda source: None) -> SourceJobs:
     """Processing state outlives a rebuild of the app (a changed LLM connection), so the caller makes it once."""
-    return SourceJobs(InMemoryJobStore(), on_start)
+    leases = SourceLeases(data_dir / "jobs")
+    return SourceJobs(InMemoryJobStore(), leases, StatusFiles(data_dir / "jobs", leases), on_start)
 
 
 async def build_app(
