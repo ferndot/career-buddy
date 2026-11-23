@@ -124,9 +124,9 @@ def test_the_web_app_lists_the_imported_source_as_ready(web: TestClient, mcp: Mc
     assert [(s["source"], s["facts"], s["status"]) for s in sources(web)] == [(SOURCE, JANE_FACTS, "ready")]
 
 
-def test_list_sources_has_the_shape_the_chat_tool_has(mcp: McpClient) -> None:
+def test_list_sources_has_the_shape_the_chat_tool_has_and_a_state(mcp: McpClient) -> None:
     mcp.call("import_text", text=JANE_TEXT, source=SOURCE)
-    assert json.loads(mcp.text("list_sources")) == [{"source": SOURCE, "facts": JANE_FACTS, "status": "ready"}]
+    assert json.loads(mcp.text("list_sources")) == [{"source": SOURCE, "facts": JANE_FACTS, "status": "ready", "state": "ready"}]
 
 
 def test_the_source_defaults_to_the_one_the_web_app_uses(web: TestClient, mcp: McpClient) -> None:

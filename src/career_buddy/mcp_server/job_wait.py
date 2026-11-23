@@ -18,13 +18,18 @@ async def _ignore(message: str) -> None:
     """Stands in when no call is running that wants progress."""
 
 
+async def as_in_file(app: App, found: dict[str, object]) -> dict[str, object]:
+    """`found` with status, step and progress as the status file says them: a job of another process shows too."""
+    status = await asyncio.to_thread(app.jobs.file_status, str(found["source"]))  # a held lease makes the read wait, which must not stall the event loop
+    return found if status is None else found | {"status": STATUS[status.state], "progress": status.progress, "step": status.step}
+
+
 async def record(app: App, source: str) -> dict[str, object]:
-    """The source as `GET /api/sources` shows it, with status, step and progress as the status file says them: a job of another process shows too."""
+    """The source as `GET /api/sources` shows it, from the status file where there is one."""
     found = next((s for s in await app.queries.sources() if s["source"] == source), None)
     if found is None:
         raise FactNotFound(f"there is no source called '{source}'; list_sources shows them")
-    status = await asyncio.to_thread(app.jobs.file_status, source)  # a held lease makes the read wait, which must not stall the event loop
-    return found if status is None else found | {"status": STATUS[status.state], "progress": status.progress, "step": status.step}
+    return await as_in_file(app, found)
 
 
 async def ensure_idle(app: App, source: str) -> None:

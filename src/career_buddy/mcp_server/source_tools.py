@@ -16,7 +16,7 @@ from career_buddy.application.chat_tools import TOOLS, NoArguments, SourceName
 from career_buddy.composition import App
 from career_buddy.domain.model import InvalidFact
 from career_buddy.mcp_server.fact_writes import CHANGES, from_chat
-from career_buddy.mcp_server.job_wait import ensure_idle, outcome, record
+from career_buddy.mcp_server.job_wait import as_in_file, ensure_idle, outcome, record
 from career_buddy.mcp_server.registry import ToolDef
 
 EXTENSIONS = ("pdf", "docx", "txt", "md")
@@ -52,7 +52,9 @@ def _file(path_text: str) -> Path:
 
 
 async def _list_sources(app: App, _: object) -> str:
-    return await app.chat_tools.run("list_sources", {})
+    """The chat's list, and each source's `state` as `get_source` shows its status."""
+    shown = json.loads(await app.chat_tools.run("list_sources", {}))
+    return json.dumps([s | {"state": (await as_in_file(app, s))["status"]} for s in shown], ensure_ascii=False)
 
 
 async def _get_source(app: App, args: Any) -> str:

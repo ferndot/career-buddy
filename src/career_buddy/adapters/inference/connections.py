@@ -137,6 +137,10 @@ class LLMConnections:
     def _key(self, conn: Connection) -> str | None:
         return (os.environ.get("CAREER_BUDDY_LLM_API_KEY") or None) if conn.read_only else self.keys.get(conn.id)
 
+    def signature(self) -> str:
+        """Differs after any change to the saved connections or the active choice, so a long-lived process can tell it must start over."""
+        return self._file.read_text() if self._file.exists() else ""
+
     def active_id(self) -> str | None:
         state = self._state()
         wanted = state["active"] if "active" in state else (ENV_ID if self._env() else None)

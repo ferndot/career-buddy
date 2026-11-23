@@ -1,11 +1,13 @@
 """US-0012: a client reindexes a source through the MCP server while the model works, and sees a source the web app is processing.
 Each test mirrors one scenario of the story. A scripted model answers over real HTTP, so the stdio server can reach it too."""
 
+import json
 from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
+from mcp import MCPError
 
 from llm_support import connect_mock
 from mcp_support import McpClient, career_in_process, career_mcp
@@ -54,6 +56,10 @@ def web_reindexing(indexed: TestClient, model: ScriptedModel) -> Iterator[None]:
 
 def test_get_source_shows_the_job_of_the_web_app(web_reindexing: None, stdio_with_model: McpClient) -> None:
     assert source_of(stdio_with_model, SOURCE)["status"] == "processing"
+
+
+def test_list_sources_shows_the_job_of_the_web_app_as_its_state(web_reindexing: None, stdio_with_model: McpClient) -> None:
+    assert json.loads(stdio_with_model.text("list_sources"))[0]["state"] == "processing"
 
 
 
@@ -126,3 +132,39 @@ def test_a_source_the_web_app_is_processing_is_not_removed(web_reindexing: None,
 
 def test_a_dry_run_removal_of_a_source_the_web_app_is_processing_is_refused(web_reindexing: None, stdio_with_model: McpClient) -> None:
     assert failed(stdio_with_model.call("remove_source", source=SOURCE, dry_run=True))
+
+
+# Scenario: A changed connection is used at once
+
+@pytest.fixture
+def stdio_before_choice(web: TestClient, model: ScriptedModel, tmp_path: Path) -> Iterator[tuple[McpClient, str]]:
+    """The stdio server runs while a scripted model is saved but not chosen, so it starts on the offline heuristic."""
+    created = web.post("/api/llm/connections", json={"preset": "custom", "label": "Mock", "base_url": model.url, "model": "mock-model"})
+    with career_mcp(tmp_path) as client:
+        yield client, created.json()["id"]
+
+
+def test_the_stdio_server_uses_the_connection_chosen_after_it_started(web: TestClient, stdio_before_choice: tuple[McpClient, str]) -> None:
+    client, conn_id = stdio_before_choice
+    assert web.put("/api/llm/active", json={"id": conn_id}).status_code == 200
+    client.call("import_text", text=JANE_TEXT, source=SOURCE)
+    assert any(f["title"] == "Analyst" for f in web.get("/api/facts").json())
+
+
+def test_the_stdio_server_drops_the_connection_that_was_unchosen(web: TestClient, model: ScriptedModel, tmp_path: Path) -> None:
+    connect_mock(web, model.url)
+    with career_mcp(tmp_path) as client:
+        assert web.put("/api/llm/active", json={"id": None}).status_code == 200
+        client.call("import_text", text=JANE_TEXT, source=SOURCE)
+    assert not any(f["title"] == "Analyst" for f in web.get("/api/facts").json())
+
+
+# Scenario: A job the client left behind is finished
+
+def test_a_job_still_running_when_the_client_closes_is_finished(indexed: TestClient, model: ScriptedModel, tmp_path: Path) -> None:
+    with career_mcp(tmp_path) as client:
+        model.release_after(1.0)
+        with pytest.raises(MCPError):
+            client.call_within(0.3, "import_text", text=JANE_TEXT, source="left-behind")
+    with career_mcp(tmp_path) as client:
+        assert source_of(client, "left-behind")["status"] == "ready"

@@ -43,7 +43,7 @@ Scenario: Import pasted text
   When the MCP client calls it again with dry_run false
   Then the result starts with "Changed:"
   And "GET /api/sources" lists "resume-text" with 12 facts and status "ready"
-  And the MCP client's "list_sources" returns exactly [{"source": "resume-text", "facts": 12, "status": "ready"}]
+  And the MCP client's "list_sources" returns exactly [{"source": "resume-text", "facts": 12, "status": "ready", "state": "ready"}]
 
 Scenario: Import a file by path
   Given a DOCX resume file on disk

@@ -35,14 +35,14 @@ def progress_reporter(ctx: ServerRequestContext) -> Callable[[str], Awaitable[No
     return report
 
 
-def career_server(app: Callable[[], App]) -> Server:
-    """The server over `app()`, read at each call so a rebuilt App is used at once."""
+def career_server(app: Callable[[], Awaitable[App]]) -> Server:
+    """The server over `await app()`, asked at each call so a rebuilt App is used at once."""
 
     async def list_tools(ctx: ServerRequestContext, params: types.PaginatedRequestParams | None) -> types.ListToolsResult:
         return types.ListToolsResult(tools=TOOLS.list())
 
     async def call_tool(ctx: ServerRequestContext, params: types.CallToolRequestParams) -> types.CallToolResult:
-        return await TOOLS.call(app(), params.name, params.arguments, progress_reporter(ctx))
+        return await TOOLS.call(await app(), params.name, params.arguments, progress_reporter(ctx))
 
     return Server("career-buddy", on_list_tools=list_tools, on_call_tool=call_tool)
 
@@ -51,7 +51,16 @@ async def serve(data_dir: Path) -> None:
     async with stdio_server() as (read, write):  # while serving, fd 1 points at stderr, so a stray print cannot reach the protocol
         jobs = new_jobs(data_dir)
         career = await build_app(data_dir, jobs)
-        server = career_server(lambda: career)
+        built_on = career.llm.signature()
+
+        async def current() -> App:
+            """The web app changes the active connection in the settings file, and this process only learns it there."""
+            nonlocal career, built_on
+            if (now := career.llm.signature()) != built_on:
+                built_on, career = now, await build_app(data_dir, jobs)
+            return career
+
+        server = career_server(current)
         await server.run(read, write, server.create_initialization_options())
         await jobs.drain()  # a call the client gave up on leaves its job running; it ends before the process does
 

@@ -11,7 +11,7 @@ from pathlib import Path
 from anyio.from_thread import BlockingPortal, start_blocking_portal
 from mcp import Client, StdioServerParameters, types
 
-from career_buddy.composition import build_app, new_jobs
+from career_buddy.composition import App, build_app, new_jobs
 from career_buddy.mcp_server.server import career_server
 
 CLI = ["-c", "from career_buddy import main; main()", "mcp"]  # what the `career-buddy mcp` command runs
@@ -28,6 +28,10 @@ class McpClient:
 
     def call(self, name: str, **arguments: object) -> types.CallToolResult:
         return self._portal.call(partial(self._client.call_tool, name, arguments))
+
+    def call_within(self, seconds: float, name: str, **arguments: object) -> types.CallToolResult:
+        """One call that gives up after `seconds`, as a client does that loses patience: it raises MCPError."""
+        return self._portal.call(partial(self._client.call_tool, name, arguments, read_timeout_seconds=seconds))
 
     def call_with_progress(self, name: str, **arguments: object) -> tuple[types.CallToolResult, list[str]]:
         """The answer, and the message of each progress notification the server sent while it worked."""
@@ -58,5 +62,8 @@ def career_in_process(data_dir: Path, **app_options: object) -> Iterator[McpClie
     """The server in this process, over an App built with `app_options` (a job fetcher on a faked transport, say)."""
     with start_blocking_portal() as portal:
         app = portal.call(partial(build_app, data_dir, new_jobs(data_dir), **app_options))
-        with portal.wrap_async_context_manager(Client(career_server(lambda: app))) as client:
+        async def current() -> App:
+            return app
+
+        with portal.wrap_async_context_manager(Client(career_server(current))) as client:
             yield McpClient(portal, client)
