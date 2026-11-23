@@ -49,6 +49,9 @@ class StatusFiles:
                     raise
                 time.sleep(0.01)
 
+    def delete(self, source: str) -> None:
+        self._path(source).unlink(missing_ok=True)
+
     def read(self, source: str) -> JobStatus | None:
         held = self._leases.held(source)  # asked before the read: a job that ends meanwhile has already written its final state
         try:

@@ -49,6 +49,7 @@ class SourceJobs:
 
     def forget(self, source: str) -> None:
         self._store.delete(source)
+        self._status.delete(source)
 
     def is_active(self, source: str) -> bool:
         state = self._store.get(source)
@@ -95,7 +96,7 @@ class SourceJobs:
             try:
                 return await self._guarded(source, work)
             except Exception:
-                self._store.delete(source)
+                self.forget(source)  # the caller answers the error itself, so no failed entry is kept
                 raise
             finally:
                 lease.close()

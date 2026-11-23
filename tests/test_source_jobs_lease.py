@@ -128,7 +128,14 @@ def test_a_finished_job_reads_as_done(tmp_path: Path) -> None:
     assert status(tmp_path) == JobStatus("Done", 100, "done")
 
 
-def test_a_failed_job_reads_as_failed(tmp_path: Path) -> None:
+def test_a_failed_foreground_job_leaves_no_status(tmp_path: Path) -> None:
     with pytest.raises(RuntimeError):
         asyncio.run(new_jobs(tmp_path).run(SOURCE, failing, background=False))
-    assert status(tmp_path).state == "failed"
+    assert status(tmp_path) is None
+
+
+def test_forgetting_a_source_removes_its_status(tmp_path: Path) -> None:
+    jobs = new_jobs(tmp_path)
+    asyncio.run(jobs.run(SOURCE, finished, background=False))
+    jobs.forget(SOURCE)
+    assert status(tmp_path) is None

@@ -3,6 +3,7 @@
 import hashlib
 import subprocess
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -80,3 +81,20 @@ def test_a_killed_process_frees_its_lease(tmp_path: Path) -> None:
         holder.kill()
         holder.wait(timeout=30)
     assert (heldwhile, held_after_death(SourceLeases(tmp_path), "cv.pdf")) == (True, False)
+
+
+def test_a_job_starting_during_a_short_probe_is_not_busy(tmp_path: Path) -> None:
+    leases = SourceLeases(tmp_path / "jobs")
+    entered = threading.Event()
+
+    def brief_holder() -> None:
+        with leases.hold("cv.pdf"):
+            entered.set()
+            time.sleep(0.2)
+
+    thread = threading.Thread(target=brief_holder)
+    thread.start()
+    assert entered.wait(timeout=5)
+    with leases.hold("cv.pdf"):
+        pass  # the short wait outlasts the probe, so no SourceBusy
+    thread.join()
