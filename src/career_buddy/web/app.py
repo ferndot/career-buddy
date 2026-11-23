@@ -124,7 +124,7 @@ def create_app(
     jobs = new_jobs(data_dir, source_log.start)
 
     async def rebuild() -> None:
-        state["app"] = await build_app(data_dir, jobs, llm_transport, renderers, page_counter, source_log.drop)
+        state["app"] = await build_app(data_dir, jobs, llm_transport, renderers, page_counter, source_log.drop, job_fetcher)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:

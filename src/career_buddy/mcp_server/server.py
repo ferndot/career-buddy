@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import asyncio
+import itertools
 import logging
 import os
 import sys
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from pathlib import Path
 
 from mcp import types
@@ -17,9 +18,21 @@ from career_buddy.composition import App, build_app, new_jobs
 from career_buddy.mcp_server.fact_tools import FACT_TOOLS
 from career_buddy.mcp_server.fact_writes import FACT_WRITES
 from career_buddy.mcp_server.registry import Registry
+from career_buddy.mcp_server.source_tools import SOURCE_TOOLS
 from career_buddy.paths import default_data_dir
 
-TOOLS = Registry([*FACT_TOOLS, *FACT_WRITES])
+TOOLS = Registry([*FACT_TOOLS, *FACT_WRITES, *SOURCE_TOOLS])
+
+
+def progress_reporter(ctx: ServerRequestContext) -> Callable[[str], Awaitable[None]]:
+    """Sends one message per call as a progress notification. The session sends nothing when the client gave no progress token.
+    The number only has to rise with each notification, so it counts them; a job's own percent goes in the message."""
+    count = itertools.count(1)
+
+    async def report(message: str) -> None:
+        await ctx.session.report_progress(next(count), None, message)
+
+    return report
 
 
 def career_server(app: Callable[[], App]) -> Server:
@@ -29,16 +42,18 @@ def career_server(app: Callable[[], App]) -> Server:
         return types.ListToolsResult(tools=TOOLS.list())
 
     async def call_tool(ctx: ServerRequestContext, params: types.CallToolRequestParams) -> types.CallToolResult:
-        return await TOOLS.call(app(), params.name, params.arguments)
+        return await TOOLS.call(app(), params.name, params.arguments, progress_reporter(ctx))
 
     return Server("career-buddy", on_list_tools=list_tools, on_call_tool=call_tool)
 
 
 async def serve(data_dir: Path) -> None:
     async with stdio_server() as (read, write):  # while serving, fd 1 points at stderr, so a stray print cannot reach the protocol
-        career = await build_app(data_dir, new_jobs(data_dir))
+        jobs = new_jobs(data_dir)
+        career = await build_app(data_dir, jobs)
         server = career_server(lambda: career)
         await server.run(read, write, server.create_initialization_options())
+        await jobs.drain()  # a call the client gave up on leaves its job running; it ends before the process does
 
 
 def main() -> None:

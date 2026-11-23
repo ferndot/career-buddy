@@ -11,6 +11,7 @@ from typing import Any
 from career_buddy.application.activity import current_source
 from career_buddy.application.ports import (
     JobState,
+    JobStatus,
     JobStatusFiles,
     JobStore,
     LLMUnavailable,
@@ -46,6 +47,14 @@ class SourceJobs:
 
     def states(self) -> dict[str, JobState]:
         return self._store.all()
+
+    def file_status(self, source: str) -> JobStatus | None:
+        """What the job of this source, in any process, wrote last. Waits up to a second while a job holds the lease, so call it off the event loop."""
+        return self._status.read(source)
+
+    async def drain(self) -> None:
+        """Returns when every background job of this process has ended, so a process that is closing does not drop one."""
+        await asyncio.gather(*self._tasks, return_exceptions=True)
 
     def forget(self, source: str) -> None:
         self._store.delete(source)

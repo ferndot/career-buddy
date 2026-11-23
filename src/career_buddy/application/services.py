@@ -139,13 +139,17 @@ class ImportService:
             raise NoOriginal(source)
         return keys[-1]
 
-    async def reindex(self, source: str) -> None:
-        """Read the stored original again and add what a fresh extraction finds; earlier facts and the user's edits stay. Always in the background."""
+    def check_reindex(self, source: str) -> str:
+        """The stored original a reindex would read, or the refusal it would give. Starts nothing."""
         if self._jobs.is_active(source):
             raise SourceBusy(source)
         if source not in self._projector.sources():
             raise SourceNotFound(source)
-        key = self._original_key(source)
+        return self._original_key(source)
+
+    async def reindex(self, source: str) -> None:
+        """Read the stored original again and add what a fresh extraction finds; earlier facts and the user's edits stay. Always in the background."""
+        key = self.check_reindex(source)
 
         async def work() -> int:
             self._jobs.report(source, "Reading file")

@@ -6,19 +6,12 @@ import json
 import os
 import time
 import uuid
-from dataclasses import dataclass
 from pathlib import Path
 
 from career_buddy.adapters.jobs.source_lease import SourceLeases, source_key
+from career_buddy.application.ports import JobStatus
 
 REPLACE_TRIES = 20
-
-
-@dataclass(frozen=True)
-class JobStatus:
-    step: str
-    progress: int | None  # 0-100, or None while the step has no measurable progress
-    state: str  # running, done, failed, or interrupted (read side only)
 
 
 def effective_state(written: str, lease_held: bool) -> str:

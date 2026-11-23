@@ -8,12 +8,14 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Awaitable, Callable, Iterable
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 
 from mcp import types
 from pydantic import BaseModel, Field, ValidationError, create_model
 
-from career_buddy.application.ports import FactNotFound, SourceBusy
+from career_buddy.adapters.sources.job_link import JobLinkError
+from career_buddy.application.ports import FactNotFound, LLMUnavailable, NoOriginal, SourceBusy, SourceNotFound, UnreadableDocument
 from career_buddy.composition import App
 from career_buddy.domain.model import InvalidFact
 
@@ -21,6 +23,13 @@ log = logging.getLogger(__name__)
 
 FAILED = "Failed:"
 READ_ONLY = types.ToolAnnotations(read_only_hint=True)
+SAFE_TEXT = (FactNotFound, InvalidFact, JobLinkError, LLMUnavailable, UnreadableDocument)  # each says what went wrong in words made for the person
+NO_TEXT = {  # these carry only the source name
+    SourceBusy: "source '{}' is busy: a job is still processing it. Try again when it ends.",
+    SourceNotFound: "there is no source called '{}'; list_sources shows them",
+    NoOriginal: "source '{}' has no stored original to read again",
+}
+progress: ContextVar[Callable[[str], Awaitable[None]] | None] = ContextVar("progress", default=None)  # set while a call runs whose client asked for progress
 
 
 @dataclass(frozen=True)
@@ -53,9 +62,15 @@ class Registry:
         return [types.Tool(name=t.name, description=t.description, input_schema=self._models[t.name].model_json_schema(), annotations=t.annotations)
                 for t in self._tools.values()]
 
-    async def call(self, app: App, name: str, arguments: dict[str, object] | None) -> types.CallToolResult:
+    async def call(self, app: App, name: str, arguments: dict[str, object] | None,
+                   report: Callable[[str], Awaitable[None]] | None = None) -> types.CallToolResult:
+        """`report` sends one progress message to the client; a handler of a long job reads it from `progress`."""
         tool = self._tools.get(name)
-        text = f"{FAILED} there is no tool called {name}" if tool is None else await self._run(app, tool, arguments or {})
+        token = progress.set(report)
+        try:
+            text = f"{FAILED} there is no tool called {name}" if tool is None else await self._run(app, tool, arguments or {})
+        finally:
+            progress.reset(token)
         return types.CallToolResult(content=[types.TextContent(text=text)], is_error=text.startswith(FAILED))
 
     async def _run(self, app: App, tool: ToolDef, arguments: dict[str, object]) -> str:
@@ -65,8 +80,10 @@ class Registry:
             return await tool.handler(app, self._models[tool.name].model_validate(arguments))
         except ValidationError as error:
             return f"{FAILED} " + "; ".join(e["msg"] for e in error.errors())
-        except (FactNotFound, InvalidFact, SourceBusy) as error:
+        except SAFE_TEXT as error:
             return f"{FAILED} {error}"
+        except tuple(NO_TEXT) as error:
+            return f"{FAILED} {NO_TEXT[type(error)].format(error)}"
         except Exception:
             log.exception("Tool %s failed", tool.name)
             return f"{FAILED} the tool hit an unexpected error. Try again."

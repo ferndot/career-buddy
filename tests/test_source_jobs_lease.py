@@ -139,3 +139,32 @@ def test_forgetting_a_source_removes_its_status(tmp_path: Path) -> None:
     asyncio.run(jobs.run(SOURCE, finished, background=False))
     jobs.forget(SOURCE)
     assert status(tmp_path) is None
+
+
+def test_a_job_of_this_folder_is_readable_through_any_source_jobs(tmp_path: Path) -> None:
+    asyncio.run(new_jobs(tmp_path).run(SOURCE, finished, background=False))
+    assert new_jobs(tmp_path).file_status(SOURCE) == JobStatus("Done", 100, "done")
+
+
+def test_draining_waits_for_a_background_job(tmp_path: Path) -> None:
+    async def scenario() -> JobStatus | None:
+        jobs = new_jobs(tmp_path)
+
+        async def work() -> None:
+            await asyncio.sleep(0.1)
+
+        await jobs.run(SOURCE, work, background=True)
+        await jobs.drain()
+        return status(tmp_path)
+
+    assert asyncio.run(scenario()) == JobStatus("Done", 100, "done")
+
+
+def test_draining_does_not_raise_for_a_background_job_that_failed(tmp_path: Path) -> None:
+    async def scenario() -> JobStatus | None:
+        jobs = new_jobs(tmp_path)
+        await jobs.run(SOURCE, failing, background=True)
+        await jobs.drain()
+        return status(tmp_path)
+
+    assert asyncio.run(scenario()).state == "failed"

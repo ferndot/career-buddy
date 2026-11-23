@@ -45,7 +45,7 @@ async def _dismiss(app: App, args: Any) -> str:
     return said if args.dry_run else f"Changed: {said}"
 
 
-def _from_chat(name: str, annotations: types.ToolAnnotations) -> ToolDef:
+def from_chat(name: str, annotations: types.ToolAnnotations) -> ToolDef:
     description, arguments = TOOLS[name]
     if name == "edit_fact":
         description += f" Fields: {field_guide()}."
@@ -58,12 +58,12 @@ def _from_chat(name: str, annotations: types.ToolAnnotations) -> ToolDef:
 
 
 FACT_WRITES = [
-    _from_chat("add_fact", ADDS),
-    _from_chat("add_relationship", ADDS),
+    from_chat("add_fact", ADDS),
+    from_chat("add_relationship", ADDS),
     ToolDef("dismiss_duplicate", "Record that two facts are not the same, so they are no longer suggested as duplicates.", DismissDuplicate, _dismiss, REPEATABLE),
-    _from_chat("edit_fact", CHANGES),
-    _from_chat("delete_fact", CHANGES),
-    _from_chat("merge_facts", CHANGES),
-    _from_chat("unmerge_fact", CHANGES),
-    _from_chat("remove_relationship", CHANGES),
+    from_chat("edit_fact", CHANGES),
+    from_chat("delete_fact", CHANGES),
+    from_chat("merge_facts", CHANGES),
+    from_chat("unmerge_fact", CHANGES),
+    from_chat("remove_relationship", CHANGES),
 ]

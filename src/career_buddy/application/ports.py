@@ -181,9 +181,18 @@ class SourceLeases(Protocol):
     def hold(self, source: str) -> AbstractContextManager[None]: ...
 
 
+@dataclass(frozen=True)
+class JobStatus:
+    step: str
+    progress: int | None  # 0-100, or None while the step has no measurable progress
+    state: str  # running, done, failed, or interrupted (read side only)
+
+
 class JobStatusFiles(Protocol):
-    """The running job's step and progress where other processes can read it. `state` is running, done or failed."""
+    """The running job's step and progress where other processes can read it. `state` is running, done or failed when written."""
 
     def write(self, source: str, step: str, progress: int | None, state: str) -> None: ...
 
     def delete(self, source: str) -> None: ...
+
+    def read(self, source: str) -> JobStatus | None: ...

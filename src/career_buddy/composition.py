@@ -27,6 +27,7 @@ from career_buddy.adapters.readers.docx_text import DocxTextReader
 from career_buddy.adapters.readers.html_document import read_document, read_slots
 from career_buddy.adapters.readers.markup_text import HtmlTextReader, PlainTextReader
 from career_buddy.adapters.readers.pdf_text import PdfTextReader
+from career_buddy.adapters.sources.job_link import JobLinkFetcher
 from career_buddy.adapters.storage.jsonl_event_log import JsonlEventLog
 from career_buddy.adapters.storage.local_object_store import LocalObjectStore
 from career_buddy.adapters.storage.s3_object_store import S3ObjectStore
@@ -54,6 +55,8 @@ class App:
     chat_tools: ChatTools
     log: JsonlEventLog
     projector: Projector
+    jobs: SourceJobs
+    job_fetcher: JobLinkFetcher
     _refreshing: asyncio.Lock = field(default_factory=asyncio.Lock, repr=False)  # one catch-up at a time, so none reads half-projected facts
 
     async def refresh(self) -> None:
@@ -87,6 +90,7 @@ async def build_app(
     extra_renderers: Sequence[DocumentRenderer] = (),
     page_counter: PageCounter | None = None,
     source_removed: Callable[[str], None] = lambda _: None,  # told when the chat removes a source, so its import log goes too
+    job_fetcher: JobLinkFetcher | None = None,
 ) -> App:
     log = JsonlEventLog(data_dir / "events.jsonl")
     projector = Projector(RedstringFactGraph())
@@ -124,4 +128,4 @@ async def build_app(
     edits = EditService(log, projector, jobs, extractor)
     queries = CareerQueries(projector, jobs, skill_matcher=skill_candidates, reviewer=current("reviewer"))
     return App(imports, edits, queries, documents,
-               SavedDocuments(store, documents, HtmlCodec(stored_html, document_css, read_slots, read_document), generation), generation, llm, rules, ChatTools(queries, edits, source_removed), log, projector)
+               SavedDocuments(store, documents, HtmlCodec(stored_html, document_css, read_slots, read_document), generation), generation, llm, rules, ChatTools(queries, edits, source_removed), log, projector, jobs, job_fetcher or JobLinkFetcher())

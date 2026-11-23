@@ -11,6 +11,9 @@ from pathlib import Path
 from anyio.from_thread import BlockingPortal, start_blocking_portal
 from mcp import Client, StdioServerParameters, types
 
+from career_buddy.composition import build_app, new_jobs
+from career_buddy.mcp_server.server import career_server
+
 CLI = ["-c", "from career_buddy import main; main()", "mcp"]  # what the `career-buddy mcp` command runs
 MODULE = ["-m", "career_buddy.mcp_server"]
 STARTUP_TIMEOUT_SECONDS = 60  # the server imports the whole app before it answers
@@ -26,6 +29,15 @@ class McpClient:
     def call(self, name: str, **arguments: object) -> types.CallToolResult:
         return self._portal.call(partial(self._client.call_tool, name, arguments))
 
+    def call_with_progress(self, name: str, **arguments: object) -> tuple[types.CallToolResult, list[str]]:
+        """The answer, and the message of each progress notification the server sent while it worked."""
+        messages: list[str] = []
+
+        async def collect(progress: float, total: float | None, message: str | None) -> None:
+            messages.append(message or "")
+
+        return self._portal.call(partial(self._client.call_tool, name, arguments, progress_callback=collect)), messages
+
     def text(self, name: str, **arguments: object) -> str:
         """The text of the answer to one tool call."""
         return self.call(name, **arguments).content[0].text  # type: ignore[union-attr]
@@ -38,4 +50,13 @@ def career_mcp(data_dir: Path, command: list[str] = CLI) -> Iterator[McpClient]:
                                    env={"CAREER_BUDDY_DATA": str(data_dir), "CAREER_BUDDY_KEY_STORE": "file"})
     with start_blocking_portal() as portal:
         with portal.wrap_async_context_manager(Client(server, read_timeout_seconds=STARTUP_TIMEOUT_SECONDS)) as client:
+            yield McpClient(portal, client)
+
+
+@contextmanager
+def career_in_process(data_dir: Path, **app_options: object) -> Iterator[McpClient]:
+    """The server in this process, over an App built with `app_options` (a job fetcher on a faked transport, say)."""
+    with start_blocking_portal() as portal:
+        app = portal.call(partial(build_app, data_dir, new_jobs(data_dir), **app_options))
+        with portal.wrap_async_context_manager(Client(career_server(lambda: app))) as client:
             yield McpClient(portal, client)
