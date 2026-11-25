@@ -40,6 +40,7 @@ from career_buddy.application.saved_documents import NoSource, SavedDocumentNotF
 from career_buddy.application.services import fact_json
 from career_buddy.composition import App, build_app, new_jobs
 from career_buddy.domain.model import FactKind, InvalidFact
+from career_buddy.mcp_server.server import career_server
 from career_buddy.web.chat_routes import chat_router
 from career_buddy.web.document_routes import document_router
 from career_buddy.web.llm_routes import llm_router
@@ -149,6 +150,11 @@ def create_app(
     def app() -> App:
         return state["app"]
 
+    async def live_app() -> App:
+        return app()
+
+    mcp = career_server(live_app)  # one for the web process, over the same App as the routes: a second one would build a second projection
+
     @api.middleware("http")
     async def catch_up(request: Request, call_next: Callable[[Request], Awaitable[Response]]) -> Response:
         """Another process (the stdio MCP server) may have written since the last request, so project its events first."""
@@ -186,7 +192,7 @@ def create_app(
 
     api.include_router(llm_router(lambda: app().llm, rebuild))
     api.include_router(writing_router(lambda: app().rules))
-    api.include_router(chat_router(lambda: (m := app().llm.inference()) and m.chat, lambda: app().chat_tools))
+    api.include_router(chat_router(lambda: (m := app().llm.inference()) and m.chat, mcp))
     api.include_router(saved_document_router(lambda: app().saved))
     api.include_router(document_router(lambda: app().generation))
     api.include_router(source_log_router(source_log, lambda: app().queries.sources()))

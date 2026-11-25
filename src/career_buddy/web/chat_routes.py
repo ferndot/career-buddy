@@ -9,8 +9,7 @@ from ag_ui.core import BaseEvent, RunAgentInput, RunErrorEvent, RunStartedEvent
 from ag_ui.encoder import EventEncoder
 from fastapi import APIRouter
 from fastapi.responses import StreamingResponse
-
-from career_buddy.application.chat_tools import ChatTools
+from mcp.server import Server
 
 NO_MODEL = "Connect a model in Settings to chat about your career."
 
@@ -20,8 +19,9 @@ async def no_model(input: RunAgentInput) -> AsyncIterator[BaseEvent]:
     yield RunErrorEvent(message=NO_MODEL, code="no_model")
 
 
-def chat_router(chat: Callable[[], Any], tools: Callable[[], ChatTools]) -> APIRouter:
-    """`chat` returns the active connection's CareerChat, or None when no model is connected; it is read at each request."""
+def chat_router(chat: Callable[[], Any], server: Server) -> APIRouter:
+    """`chat` returns the active connection's CareerChat, or None when no model is connected; it is read at each request.
+    `server` is the career MCP server, built once for the app; each run opens its own in-memory session to it."""
     router = APIRouter()
 
     @router.post("/api/chat")
@@ -29,7 +29,7 @@ def chat_router(chat: Callable[[], Any], tools: Callable[[], ChatTools]) -> APIR
         encoder, model = EventEncoder(), chat()
 
         async def stream() -> AsyncIterator[str]:
-            async for event in (model.run(input, tools()) if model else no_model(input)):
+            async for event in (model.run(input, server) if model else no_model(input)):
                 yield encoder.encode(event)
 
         return StreamingResponse(stream(), media_type=encoder.get_content_type(), headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})

@@ -89,11 +89,6 @@ TOOLS: dict[str, tuple[str, type[BaseModel]]] = {
 WRITES = {"add_fact", "edit_fact", "delete_fact", "merge_facts", "unmerge_fact", "add_relationship", "remove_relationship", "remove_source"}
 
 
-def specs() -> list[dict[str, Any]]:
-    """The tools as an OpenAI-style tool list; the argument models' JSON schema is the spec."""
-    return [{"type": "function", "function": {"name": n, "description": d, "parameters": m.model_json_schema()}} for n, (d, m) in TOOLS.items()]
-
-
 def _dump(value: object) -> str:
     return json.dumps(value, ensure_ascii=False)
 
