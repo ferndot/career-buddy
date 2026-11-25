@@ -10,6 +10,7 @@ import { apiUrl } from '../../api/client'
 import { endpoints } from '../../api/endpoints'
 import { ResizeHandle } from '../ResizeHandle'
 import { useResizableWidth } from '../useResizableWidth'
+import { AttachButton, AttachStatus, useAttach } from './ChatAttach'
 import { ToolCard } from './ToolCard'
 
 /** The header button that shows or hides the chat. */
@@ -57,6 +58,7 @@ function Notice({ message }: { message: string }) {
 
 function Thread({ error }: { error: string | null }) {
   const waiting = useAgUiInterrupts().length > 0 // a change is waiting for Apply or Decline; assistant-ui refuses a new message until it is answered
+  const { attach, importing, notice } = useAttach()
   return (
     <ThreadPrimitive.Root asChild>
       <Flex direction="column" flex="1" minH="0">
@@ -71,13 +73,15 @@ function Thread({ error }: { error: string | null }) {
             {error && <Notice message={error} />}
           </Flex>
         </ThreadPrimitive.Viewport>
+        <AttachStatus importing={importing} notice={notice} />
         <ComposerPrimitive.Root asChild>
           <Flex gap="2" align="flex-end" pt="2">
+            <AttachButton attach={attach} disabled={waiting || importing} />
             <ComposerPrimitive.Input asChild>
               <Textarea aria-label="Message" placeholder={waiting ? 'Apply or decline the change first' : 'Ask about your career'} disabled={waiting} rows={2} resize="none" fontSize="sm" />
             </ComposerPrimitive.Input>
             <ComposerPrimitive.Send asChild>
-              <Button size="sm" bg="app.primary" color="app.onPrimary" disabled={waiting}>
+              <Button size="sm" bg="app.primary" color="app.onPrimary" disabled={waiting || importing}>
                 Send
               </Button>
             </ComposerPrimitive.Send>

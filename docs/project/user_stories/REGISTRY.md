@@ -21,3 +21,4 @@
 | US-0017 | Chat: the in-app chat uses the same tools as the MCP server | Accepted | Job seeker |
 | US-0018 | Chat: knows which screen I am on | Accepted | Job seeker |
 | US-0019 | MCP: health and mutation checks for the new code | Accepted | Riley — The Human Developer |
+| US-0020 | Chat: add a file with the file picker | Accepted | Job seeker |

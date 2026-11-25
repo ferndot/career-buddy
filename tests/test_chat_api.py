@@ -111,7 +111,7 @@ def test_list_skills_and_list_sources(career: TestClient) -> None:
     career.script(("list_skills", {}), ("list_sources", {}), "ok")  # type: ignore[attr-defined]
     skills, sources = (json.loads(r) for r in results(chat(career)))
     assert {s["title"] for s in skills["skills"]} == {"Python", "Kubernetes"}
-    assert sources == [{"source": "resume-text", "facts": 12, "status": "ready"}]
+    assert sources == [{"source": "resume-text", "facts": 12, "status": "ready", "state": "ready"}]
 
 
 def test_get_relationships_shows_each_link_with_the_other_end(career: TestClient) -> None:

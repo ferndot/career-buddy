@@ -4,7 +4,6 @@ the chat package itself never imports `mcp`. A write is told apart by its annota
 from __future__ import annotations
 
 import base64
-import json
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from typing import Any
@@ -15,8 +14,6 @@ from mcp.server import Server
 
 FAILED = "Failed:"
 NEEDS_APPROVAL = f"{FAILED} this change needs the person's approval first"
-# shortcut: MCP-003 added `state` to list_sources, and test_chat_api.py (not to be edited) still expects the chat's three keys; drop this when it accepts `state`.
-CHAT_SHAPE = {"list_sources": ("source", "facts", "status")}
 
 
 def _text(result: types.CallToolResult) -> str:
@@ -67,9 +64,7 @@ class McpTools:
         """A write goes only through `apply`; a dry_run the model sent by itself would otherwise make it look harmless."""
         if name in self._writes:
             return NEEDS_APPROVAL
-        text = await self._call(name, arguments)
-        keys = CHAT_SHAPE.get(name)
-        return text if keys is None or text.startswith(FAILED) else json.dumps([{k: row[k] for k in keys} for row in json.loads(text)], ensure_ascii=False)
+        return await self._call(name, arguments)
 
     async def describe(self, name: str, arguments: dict[str, Any]) -> str:
         if name not in self._writes:
