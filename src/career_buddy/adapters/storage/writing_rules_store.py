@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+from career_buddy.adapters.storage.atomic_file import write_text_atomically
 from career_buddy.domain.strictness import DEFAULT, LEVELS, Strictness
 from career_buddy.domain.writing_rules import DEFAULT_RULES
 
@@ -26,7 +27,7 @@ class WritingRulesStore:
         return level if level in LEVELS else DEFAULT
 
     def set_strictness(self, level: Strictness) -> None:
-        self._file.write_text(json.dumps(self._read() | {"strictness": level}, ensure_ascii=False), encoding="utf-8")
+        write_text_atomically(self._file, json.dumps(self._read() | {"strictness": level}, ensure_ascii=False))
 
     def rules(self, kind: str) -> tuple[str, ...]:
         """The rules the writer uses: the override, else the default."""
@@ -35,4 +36,4 @@ class WritingRulesStore:
     def save(self, kind: str, rules: list[str]) -> None:
         """An empty list clears the override."""
         kept = {k: v for k, v in self._read().items() if k != kind}
-        self._file.write_text(json.dumps(kept | ({kind: rules} if rules else {}), ensure_ascii=False), encoding="utf-8")
+        write_text_atomically(self._file, json.dumps(kept | ({kind: rules} if rules else {}), ensure_ascii=False))

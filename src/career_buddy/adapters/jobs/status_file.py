@@ -3,15 +3,11 @@
 from __future__ import annotations
 
 import json
-import os
-import time
-import uuid
 from pathlib import Path
 
 from career_buddy.adapters.jobs.source_lease import SourceLeases, source_key
+from career_buddy.adapters.storage.atomic_file import write_text_atomically
 from career_buddy.application.ports import JobStatus
-
-REPLACE_TRIES = 20
 
 
 def effective_state(written: str, lease_held: bool) -> str:
@@ -30,17 +26,7 @@ class StatusFiles:
     def write(self, source: str, step: str, progress: int | None, state: str) -> None:
         """Replaces the file whole: a temp file in the same folder, then `os.replace`, so a reader never sees half a file."""
         self._dir.mkdir(parents=True, exist_ok=True)
-        temp = self._dir / f"{uuid.uuid4().hex}.tmp"
-        temp.write_text(json.dumps({"step": step, "progress": progress, "state": state}), encoding="utf-8")
-        for attempt in range(REPLACE_TRIES):
-            try:
-                os.replace(temp, self._path(source))
-                return
-            except PermissionError:  # Windows refuses while a reader has the target open; it lets go in a moment
-                if attempt == REPLACE_TRIES - 1:
-                    temp.unlink(missing_ok=True)
-                    raise
-                time.sleep(0.01)
+        write_text_atomically(self._path(source), json.dumps({"step": step, "progress": progress, "state": state}))
 
     def delete(self, source: str) -> None:
         self._path(source).unlink(missing_ok=True)

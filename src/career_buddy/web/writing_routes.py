@@ -25,11 +25,19 @@ class RulesBody(BaseModel):
     rules: list[Rule] = Field(max_length=20)
 
 
+def rules_view(store: WritingRulesStore, kind: Kind) -> dict[str, object]:
+    return {"rules": list(store.rules(kind)), "default": list(DEFAULT_RULES[kind]), "custom": bool(store.custom(kind))}
+
+
+def strictness_view(store: WritingRulesStore) -> dict[str, str]:
+    return {"strictness": store.strictness(), "default": DEFAULT}
+
+
 def writing_router(store: Callable[[], WritingRulesStore]) -> APIRouter:
     router = APIRouter(prefix="/api/writing")
 
     def view(kind: Kind) -> dict[str, object]:
-        return {"rules": list(store().rules(kind)), "default": list(DEFAULT_RULES[kind]), "custom": bool(store().custom(kind))}
+        return rules_view(store(), kind)
 
     @router.get("/rules")
     def listing() -> dict[str, dict[str, object]]:
@@ -47,7 +55,7 @@ def writing_router(store: Callable[[], WritingRulesStore]) -> APIRouter:
 
     @router.get("/strictness")
     def level() -> dict[str, str]:
-        return {"strictness": store().strictness(), "default": DEFAULT}
+        return strictness_view(store())
 
     @router.put("/strictness")
     def set_level(body: StrictnessBody) -> dict[str, str]:
