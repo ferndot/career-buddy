@@ -25,12 +25,19 @@ class RegenerateRequest(BaseModel):
     resume_pages: ResumeLength | None = None  # a new length for this resume; omitted keeps the saved one
 
 
+def listed(meta: SavedMeta) -> dict[str, object]:
+    record = asdict(meta)
+    return {key: record[key] for key in LISTED}
+
+
+async def content_of(saved: SavedDocuments, doc_id: str) -> dict[str, object]:
+    c = saved.content(doc_id)
+    return {"html": c.html, "css": c.css, "overrides": c.overrides, "generated": {k: w.text for k, w in c.generated.items()},
+            "source": asdict(c.source) if c.source else None, "slots": await saved.slots(doc_id)}
+
+
 def saved_document_router(saved: Callable[[], SavedDocuments]) -> APIRouter:
     router = APIRouter(prefix="/api/saved-documents")
-
-    def listed(meta: SavedMeta) -> dict[str, object]:
-        record = asdict(meta)
-        return {key: record[key] for key in LISTED}
 
     @router.get("")
     def list_saved() -> list[dict[str, object]]:
@@ -45,9 +52,7 @@ def saved_document_router(saved: Callable[[], SavedDocuments]) -> APIRouter:
 
     @router.get("/{doc_id}/content")
     async def content(doc_id: str) -> dict[str, object]:
-        c = saved().content(doc_id)
-        return {"html": c.html, "css": c.css, "overrides": c.overrides, "generated": {k: w.text for k, w in c.generated.items()},
-                "source": asdict(c.source) if c.source else None, "slots": await saved().slots(doc_id)}
+        return await content_of(saved(), doc_id)
 
     @router.post("/{doc_id}/regenerate")
     async def regenerate(doc_id: str, body: RegenerateRequest) -> dict[str, object]:

@@ -21,10 +21,11 @@ from career_buddy.mcp_server.document_tools import DOCUMENT_TOOLS
 from career_buddy.mcp_server.fact_tools import FACT_TOOLS
 from career_buddy.mcp_server.fact_writes import FACT_WRITES
 from career_buddy.mcp_server.registry import Registry
+from career_buddy.mcp_server.saved_tools import SAVED_TOOLS
 from career_buddy.mcp_server.source_tools import SOURCE_TOOLS
 from career_buddy.paths import default_data_dir
 
-TOOLS = Registry([*FACT_TOOLS, *FACT_WRITES, *SOURCE_TOOLS, *DOCUMENT_TOOLS])
+TOOLS = Registry([*FACT_TOOLS, *FACT_WRITES, *SOURCE_TOOLS, *DOCUMENT_TOOLS, *SAVED_TOOLS])
 
 
 def progress_reporter(ctx: ServerRequestContext) -> Callable[[str], Awaitable[None]]:

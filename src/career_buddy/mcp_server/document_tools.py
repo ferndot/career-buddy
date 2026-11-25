@@ -38,7 +38,7 @@ def _json(value: Any) -> str:
     return json.dumps(value, ensure_ascii=False)
 
 
-async def _documents(body: TailorRequest, call: Awaitable[T]) -> T:
+async def translated(body: TailorRequest, call: Awaitable[T]) -> T:
     """Awaits `call`, and says an unknown template or format in words, as the web routes do."""
     try:
         return await call
@@ -47,39 +47,39 @@ async def _documents(body: TailorRequest, call: Awaitable[T]) -> T:
         raise InvalidFact(f"Unknown {kind}: {error.args[0]}") from error
 
 
-def _delivered(out: Rendered) -> Answer:
+def delivered(out: Rendered) -> Answer:
     """Text for a text format, otherwise the file."""
     return out.data.decode("utf-8") if out.media_type.startswith("text/") else FileResult(out.data, out.media_type, out.filename)
 
 
 async def _preview(app: App, args: PreviewRequest) -> str:
-    return _json((await _documents(args, app.documents.preview(args.template, args.options, args.format))).json())
+    return _json((await translated(args, app.documents.preview(args.template, args.options, args.format))).json())
 
 
 async def _check(app: App, args: DocumentRequest) -> str:
-    return _json(checked(await _documents(args, app.documents.check(args.template, args.format, args.style, args.options))))
+    return _json(checked(await translated(args, app.documents.check(args.template, args.format, args.style, args.options))))
 
 
 async def _render(app: App, args: DocumentRequest) -> Answer:
-    return _delivered(await _documents(args, app.documents.render(args.template, args.format, args.style, args.options)))
+    return delivered(await translated(args, app.documents.render(args.template, args.format, args.style, args.options)))
 
 
 async def _export_resume(app: App, args: ResumeFormat) -> Answer:
     body = DocumentRequest(template=RESUME, format=args.format)
-    return _delivered(await _documents(body, app.documents.render(body.template, body.format)))
+    return delivered(await translated(body, app.documents.render(body.template, body.format)))
 
 
 async def _suggest(app: App, args: SuggestRequest) -> str:
-    return _json(asdict(await _documents(args, app.documents.suggest(args.template, args.options))))
+    return _json(asdict(await translated(args, app.documents.suggest(args.template, args.options))))
 
 
 async def _generate(app: App, args: Any) -> str:
     if args.dry_run:
-        await _documents(args, app.documents.tailored(args.template, args.options))  # an unknown template, a missing input
+        await translated(args, app.documents.tailored(args.template, args.options))  # an unknown template, a missing input
         if app.llm.inference() is None:
             raise LLMUnavailable(NO_MODEL)
         return f"Write a draft with template '{args.template}' from your facts, with the model. Nothing is saved."
-    draft = await _documents(args, app.generation.generate(args.template, args.options, args.instructions, args.pinned, args.resume_pages,
+    draft = await translated(args, app.generation.generate(args.template, args.options, args.instructions, args.pinned, args.resume_pages,
                                                            args.template_instructions, Style(args.font, args.paper)))
     return _json(draft.json())
 

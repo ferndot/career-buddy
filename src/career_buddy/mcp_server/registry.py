@@ -22,6 +22,7 @@ from career_buddy.application.generation import UngroundedDraft
 from career_buddy.application.ports import (
     FactNotFound, LLMUnavailable, MissingInputs, NoOriginal, RendererUnavailable, SourceBusy, SourceNotFound, UnreadableDocument,
 )
+from career_buddy.application.saved_documents import NoSource, SavedDocumentNotFound
 from career_buddy.composition import App
 from career_buddy.domain.model import InvalidFact
 
@@ -35,6 +36,8 @@ NO_TEXT = {  # these carry only a name
     SourceBusy: "source '{}' is busy: a job is still processing it. Try again when it ends.",
     SourceNotFound: "there is no source called '{}'; list_sources shows them",
     NoOriginal: "source '{}' has no stored original to read again",
+    SavedDocumentNotFound: "there is no saved document with the id '{}'; list_saved_documents shows them",
+    NoSource: "saved document '{}' was saved before it kept what it was built from, so it cannot be written again",
 }
 progress: ContextVar[Callable[[str], Awaitable[None]] | None] = ContextVar("progress", default=None)  # set while a call runs whose client asked for progress
 
