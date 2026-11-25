@@ -21,7 +21,7 @@ async def no_model(input: RunAgentInput) -> AsyncIterator[BaseEvent]:
 
 
 def chat_router(chat: Callable[[], Any], tools: Callable[[], ChatTools]) -> APIRouter:
-    """`chat` returns the active connection's GraphCareerChat, or None when no model is connected; it is read at each request."""
+    """`chat` returns the active connection's CareerChat, or None when no model is connected; it is read at each request."""
     router = APIRouter()
 
     @router.post("/api/chat")

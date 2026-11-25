@@ -13,7 +13,7 @@ from urllib.parse import urlsplit
 
 import httpx
 
-from career_buddy.adapters.inference.chat_graph import GraphCareerChat
+from career_buddy.adapters.inference.career_chat import CareerChat
 from career_buddy.adapters.inference.chat_models import chat_model
 from career_buddy.adapters.inference.writer_graph import GraphDocumentWriter
 from career_buddy.adapters.inference.job_reviewer import ProviderJobReviewer
@@ -242,7 +242,7 @@ class LLMConnections:
         provider = (StructuredAnthropicProvider(client, conn.model) if conn.preset == "anthropic"
                     else StructuredOpenAIProvider(client, conn.model))
         chat = chat_model(conn.preset, conn.base_url, conn.model, key, self._transport)
-        return Inference(RedstringExtractor(provider), ProviderRewriter(provider), GraphDocumentWriter(chat), ProviderJobReviewer(provider), GraphCareerChat(chat))
+        return Inference(RedstringExtractor(provider), ProviderRewriter(provider), GraphDocumentWriter(chat), ProviderJobReviewer(provider), CareerChat(chat))
 
     async def test(self, conn_id: str | None, draft: dict[str, Any]) -> dict[str, Any]:
         """Ask the server for its model list. No resume text is sent and nothing is billed."""
