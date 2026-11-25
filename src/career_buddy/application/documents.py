@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import asdict, dataclass, field, replace
 from typing import Any
 
@@ -49,6 +49,12 @@ class Preview:
     format: str = "docx"
     issues: tuple[Issue, ...] = ()  # ATS check of the document rendered in `format`
 
+    def json(self) -> dict[str, Any]:
+        """The wire form of `POST /api/documents/preview`."""
+        return {"lines": self.document.lines(), "document": asdict(self.document), "tailoring": asdict(self.report),
+                "markers": [{**asdict(change), "weak": change.weak} for change in self.markers],
+                "ats": {"format": self.format, **checked(self.issues)}}
+
 
 @dataclass(frozen=True)
 class Suggestion:
@@ -83,6 +89,12 @@ class Tailored:
 class _NoMerges:
     async def absorbed(self) -> dict:
         return {}
+
+
+def checked(issues: Iterable[Issue]) -> dict[str, Any]:
+    """The wire form of an ATS check, for `POST /api/documents/check`."""
+    found = [{"code": i.code, "message": i.message} for i in issues]
+    return {"passes": not found, "issues": found}
 
 
 def template_catalog(formats: list[str]) -> list[dict[str, Any]]:

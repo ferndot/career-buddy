@@ -34,7 +34,7 @@ from career_buddy.application.ports import (
     UnreadableDocument,
     UnsupportedFileType,
 )
-from career_buddy.application.documents import template_catalog
+from career_buddy.application.documents import checked, template_catalog
 from career_buddy.application.generation import UngroundedDraft
 from career_buddy.application.saved_documents import NoSource, SavedDocumentNotFound
 from career_buddy.application.services import fact_json
@@ -315,16 +315,11 @@ def create_app(
 
     @api.post("/api/documents/check")
     async def check_document(body: DocumentRequest) -> dict[str, object]:
-        issues = await documents(body, app().documents.check(body.template, body.format, body.style, body.options))
-        return {"passes": not issues, "issues": [{"code": i.code, "message": i.message} for i in issues]}
+        return checked(await documents(body, app().documents.check(body.template, body.format, body.style, body.options)))
 
     @api.post("/api/documents/preview")
     async def preview_document(body: PreviewRequest) -> dict[str, Any]:
-        out = await documents(body, app().documents.preview(body.template, body.options, body.format))
-        issues = [{"code": i.code, "message": i.message} for i in out.issues]
-        return {"lines": out.document.lines(), "document": asdict(out.document), "tailoring": asdict(out.report),
-                "markers": [{**asdict(change), "weak": change.weak} for change in out.markers],
-                "ats": {"format": out.format, "passes": not issues, "issues": issues}}
+        return (await documents(body, app().documents.preview(body.template, body.options, body.format))).json()
 
     @api.post("/api/documents/suggest")
     async def suggest_rewordings(body: SuggestRequest) -> dict[str, Any]:

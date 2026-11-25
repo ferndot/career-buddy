@@ -1,21 +1,27 @@
 """The table of tools the server offers. A tool is a name, a description, an argument model and a handler; the server only looks tools up here.
 
-An answer is text. A text that starts with "Failed:" is an error result, so a client sees a bad call the way the in-app chat does.
+An answer is text, or a file. A text that starts with "Failed:" is an error result, so a client sees a bad call the way the in-app chat does.
+A file is one embedded resource with its data in base64.
 
 A tool that is not read-only takes `dry_run`: the registry adds it to the argument model, and the handler then says the change or makes it."""
 
 from __future__ import annotations
 
+import base64
 import logging
 from collections.abc import Awaitable, Callable, Iterable
 from contextvars import ContextVar
 from dataclasses import dataclass, field
+from urllib.parse import quote
 
 from mcp import types
 from pydantic import BaseModel, Field, ValidationError, create_model
 
 from career_buddy.adapters.sources.job_link import JobLinkError
-from career_buddy.application.ports import FactNotFound, LLMUnavailable, NoOriginal, SourceBusy, SourceNotFound, UnreadableDocument
+from career_buddy.application.generation import UngroundedDraft
+from career_buddy.application.ports import (
+    FactNotFound, LLMUnavailable, MissingInputs, NoOriginal, RendererUnavailable, SourceBusy, SourceNotFound, UnreadableDocument,
+)
 from career_buddy.composition import App
 from career_buddy.domain.model import InvalidFact
 
@@ -23,8 +29,9 @@ log = logging.getLogger(__name__)
 
 FAILED = "Failed:"
 READ_ONLY = types.ToolAnnotations(read_only_hint=True)
-SAFE_TEXT = (FactNotFound, InvalidFact, JobLinkError, LLMUnavailable, UnreadableDocument)  # each says what went wrong in words made for the person
-NO_TEXT = {  # these carry only the source name
+SAFE_TEXT = (FactNotFound, InvalidFact, JobLinkError, LLMUnavailable, RendererUnavailable, UngroundedDraft, UnreadableDocument)  # each says what went wrong in words made for the person
+NO_TEXT = {  # these carry only a name
+    MissingInputs: "Missing required input: {}",
     SourceBusy: "source '{}' is busy: a job is still processing it. Try again when it ends.",
     SourceNotFound: "there is no source called '{}'; list_sources shows them",
     NoOriginal: "source '{}' has no stored original to read again",
@@ -33,11 +40,21 @@ progress: ContextVar[Callable[[str], Awaitable[None]] | None] = ContextVar("prog
 
 
 @dataclass(frozen=True)
+class FileResult:
+    data: bytes
+    media_type: str
+    filename: str
+
+
+Answer = str | FileResult
+
+
+@dataclass(frozen=True)
 class ToolDef:
     name: str
     description: str
     arguments: type[BaseModel]
-    handler: Callable[[App, BaseModel], Awaitable[str]]
+    handler: Callable[[App, BaseModel], Awaitable[Answer]]
     annotations: types.ToolAnnotations = field(default_factory=lambda: READ_ONLY)
 
     @property
@@ -68,12 +85,15 @@ class Registry:
         tool = self._tools.get(name)
         token = progress.set(report)
         try:
-            text = f"{FAILED} there is no tool called {name}" if tool is None else await self._run(app, tool, arguments or {})
+            answer = f"{FAILED} there is no tool called {name}" if tool is None else await self._run(app, tool, arguments or {})
         finally:
             progress.reset(token)
-        return types.CallToolResult(content=[types.TextContent(text=text)], is_error=text.startswith(FAILED))
+        if isinstance(answer, FileResult):
+            blob = types.BlobResourceContents(uri=f"file:///{quote(answer.filename)}", mime_type=answer.media_type, blob=base64.b64encode(answer.data).decode())
+            return types.CallToolResult(content=[types.EmbeddedResource(resource=blob)])
+        return types.CallToolResult(content=[types.TextContent(text=answer)], is_error=answer.startswith(FAILED))
 
-    async def _run(self, app: App, tool: ToolDef, arguments: dict[str, object]) -> str:
+    async def _run(self, app: App, tool: ToolDef, arguments: dict[str, object]) -> Answer:
         """Catches up with the log, then runs the handler. Only errors with a safe text are shown; any other gets a generic line."""
         try:
             await app.refresh()  # other processes may have appended events since the last call

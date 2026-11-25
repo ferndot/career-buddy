@@ -14,14 +14,17 @@ from mcp import types
 from mcp.server import Server, ServerRequestContext
 from mcp.server.stdio import stdio_server
 
+from career_buddy.adapters.outputs.page_count import PdfPageCounter
+from career_buddy.application.jobs import SourceJobs
 from career_buddy.composition import App, build_app, new_jobs
+from career_buddy.mcp_server.document_tools import DOCUMENT_TOOLS
 from career_buddy.mcp_server.fact_tools import FACT_TOOLS
 from career_buddy.mcp_server.fact_writes import FACT_WRITES
 from career_buddy.mcp_server.registry import Registry
 from career_buddy.mcp_server.source_tools import SOURCE_TOOLS
 from career_buddy.paths import default_data_dir
 
-TOOLS = Registry([*FACT_TOOLS, *FACT_WRITES, *SOURCE_TOOLS])
+TOOLS = Registry([*FACT_TOOLS, *FACT_WRITES, *SOURCE_TOOLS, *DOCUMENT_TOOLS])
 
 
 def progress_reporter(ctx: ServerRequestContext) -> Callable[[str], Awaitable[None]]:
@@ -47,17 +50,21 @@ def career_server(app: Callable[[], Awaitable[App]]) -> Server:
     return Server("career-buddy", on_list_tools=list_tools, on_call_tool=call_tool)
 
 
+def build(data_dir: Path, jobs: SourceJobs) -> Awaitable[App]:
+    return build_app(data_dir, jobs, page_counter=PdfPageCounter())  # as the web app does: a draft is checked for its length
+
+
 async def serve(data_dir: Path) -> None:
     async with stdio_server() as (read, write):  # while serving, fd 1 points at stderr, so a stray print cannot reach the protocol
         jobs = new_jobs(data_dir)
-        career = await build_app(data_dir, jobs)
+        career = await build(data_dir, jobs)
         built_on = career.llm.signature()
 
         async def current() -> App:
             """The web app changes the active connection in the settings file, and this process only learns it there."""
             nonlocal career, built_on
             if (now := career.llm.signature()) != built_on:
-                built_on, career = now, await build_app(data_dir, jobs)
+                built_on, career = now, await build(data_dir, jobs)
             return career
 
         server = career_server(current)
