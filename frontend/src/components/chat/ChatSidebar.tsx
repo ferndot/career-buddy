@@ -2,10 +2,11 @@ import { Box, Button, Flex, IconButton, Link, Text, Textarea } from '@chakra-ui/
 import { AssistantRuntimeProvider, ComposerPrimitive, MessagePrimitive, ThreadPrimitive, useAuiState } from '@assistant-ui/react'
 import { useAgUiInterrupts, useAgUiRuntime } from '@assistant-ui/react-ag-ui'
 import { HttpAgent } from '@ag-ui/client'
+import type { RunAgentInput } from '@ag-ui/client'
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { LuMessageSquare, LuX } from 'react-icons/lu'
-import { Link as RouterLink } from 'react-router-dom'
+import { Link as RouterLink, useLocation } from 'react-router-dom'
 import { apiUrl } from '../../api/client'
 import { endpoints } from '../../api/endpoints'
 import { ResizeHandle } from '../ResizeHandle'
@@ -111,6 +112,14 @@ function Chat({ error, clear }: { error: string | null; clear: () => void }) {
   return <Thread error={error} />
 }
 
+/** The chat endpoint's agent. Each run also says which screen the person is on: the path only, never the query string. */
+class ScreenAgent extends HttpAgent {
+  route: () => string = () => '/'
+  run(input: RunAgentInput) {
+    return super.run({ ...input, forwardedProps: { ...input.forwardedProps, route: this.route() } })
+  }
+}
+
 /**
  * The career chat, beside the page. The thread lives in memory for the tab: closing the panel hides it, a reload clears it.
  * The server keeps no history; each message sends the whole thread.
@@ -118,7 +127,14 @@ function Chat({ error, clear }: { error: string | null; clear: () => void }) {
 export function ChatSidebar({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [error, setError] = useState<string | null>(null)
   const size = useResizableWidth('career-buddy.chatWidth')
-  const agent = useMemo(() => new HttpAgent({ url: apiUrl(endpoints.chat()) }), [])
+  const { pathname } = useLocation()
+  const path = useRef(pathname)
+  path.current = pathname
+  const agent = useMemo(() => {
+    const agent = new ScreenAgent({ url: apiUrl(endpoints.chat()) })
+    agent.route = () => path.current
+    return agent
+  }, [])
   const runtime = useAgUiRuntime({ agent, onError: (e) => setError(e.message) })
   const clear = useMemo(() => () => setError(null), [])
   return (

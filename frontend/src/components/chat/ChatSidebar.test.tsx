@@ -50,6 +50,15 @@ describe('ChatSidebar', () => {
     expect(messages[2]).toMatchObject({ toolCallId: 'call1' })
   })
 
+  it('sends the path of the screen it is on, and nothing else of the address', async () => {
+    const fetchMock = vi.fn((_url: string, _init: { body: string }) => stream(read)())
+    vi.stubGlobal('fetch', fetchMock)
+    renderApp(<ChatSidebar open onClose={() => {}} />, '/documents/abc123?job=secret#top')
+    ask('make this shorter')
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1))
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body).forwardedProps).toMatchObject({ route: '/documents/abc123' })
+  })
+
   it('tells the person to connect a model when the run fails for lack of one', async () => {
     vi.stubGlobal('fetch', vi.fn(stream(noModel)))
     renderApp(<ChatSidebar open onClose={() => {}} />)
