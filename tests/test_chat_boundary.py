@@ -7,7 +7,7 @@ from pathlib import Path
 import career_buddy.chat
 
 CHAT = Path(career_buddy.chat.__file__).parent
-ALLOWED = {"langgraph", "langchain_core", "ag_ui", "mcp"} | set(sys.stdlib_module_names)
+ALLOWED = {"langgraph", "langchain_core", "ag_ui", "mcp", "mutmut"} | set(sys.stdlib_module_names)  # mutmut: its trampoline in a mutated copy
 
 
 def violations(folder: Path) -> list[str]:

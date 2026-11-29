@@ -14,38 +14,17 @@ the model server's status code. A run stops after 12 steps of the loop, with a s
 
 ## Tools
 
-The tools run in the server and answer in JSON text. A bad argument or an unknown id answers `Failed: ...` and the run goes on.
+The chat takes its tools from the career MCP server, which the app builds in memory: every tool in the [MCP tools reference](mcp-tools.md) except `import_file`, because the model never names a path on the computer.
+A tool answers as that reference says: JSON or plain text. A bad argument, an unknown id or a missing model answers `Failed: ...` and the run goes on. The model also starts from a short context:
+the person's name and summary, the number of facts of each kind, and each position with its id (at most 30). Hidden facts are not shown.
 
-| Tool | Arguments | Answers |
-|---|---|---|
-| `find_facts` | `query` (words in the title or attributes, may be empty), `kind` (optional) | `{total, facts}`: at most 25 facts, each `{id, kind, title, attributes, source}` |
-| `get_position` | `fact_id` | The position, its organization and its achievements |
-| `list_skills` | none | `{total, skills}`: `{id, title}` for each skill (at most 200) |
-| `list_sources` | none | `{source, facts, status}` for each source |
-| `get_relationships` | `fact_id` | The fact and each link: `{kind, direction, other_id, other_title, other_kind}` |
-
-| `list_merges` | none | `[{canonical: {id, title}, alias: {id, title}}]`: each merge that can be undone, automatic merges included |
-
-Hidden facts are not shown. The model also starts from a short context: the person's name and summary, the number of facts of each kind, and each position
-with its id (at most 30).
+A file a tool makes (a docx or a pdf) is not given to the model: it sees one line with the file's name, type and size, and the person downloads it on the Documents screen.
 
 ### Write tools
 
-| Tool | Arguments | Change |
-|---|---|---|
-| `add_fact` | `kind` (`Position`, `Achievement`, `Skill` or `Education`), `title`, `parent_id` (the position's id for an achievement; the others go under the person), `attributes` | Adds the fact. A position's `description` is dropped, so nothing is read into achievements that nobody approved |
-| `edit_fact` | `fact_id`, `title` (optional), `changes` (attributes to set; an empty value removes one; the others stay) | Revises the fact. The summary is `edit_fact` on the person with `changes: {"summary": "..."}` |
-| `delete_fact` | `fact_id` | Deletes the fact for good |
-| `merge_facts` | `canonical_id`, `alias_ids` (one or more) | Merges facts of one kind into the kept fact; the others are shown as it. The card lists the kept fact and each fact merged into it. A merge of several is checked whole first, so it is never half done |
-| `unmerge_fact` | `alias_id`, `canonical_id` (as `list_merges` shows them) | Undoes that merge |
-| `add_relationship` | `source_id`, `target_id`, `kind` (`AT`, `ATTENDED`, `USES_SKILL` or `ACHIEVED`) | Links two facts, for example a position `ACHIEVED` an achievement or a position `USES_SKILL` a skill. Only the kinds the career screen lets you edit, between the kinds it allows |
-| `remove_relationship` | `source_id`, `target_id`, `kind` | Removes that link |
-| `remove_source` | `source` (as `list_sources` shows it) | Removes the source; the card says how many facts it gave. Facts that only it stated are hidden |
-
-All of them go through `EditService`, so each change is an event in the log, the same as an edit on the career screen. The tool descriptions tell the model to write
-only what the person said or confirmed. A call that cannot be made (unknown id, kinds that do not match, nothing to change, a link already there or not there,
-a merge that was not made, an unknown source) answers `Failed: <the reason>` at once and shows no approval card. Reading relationships stays with
-`get_relationships`.
+A tool is a write tool when its `readOnlyHint` annotation is not `true`. It has `dry_run` in the server's schema, but the model never sees that argument: the chat sets it.
+A write call that cannot be made (unknown id, kinds that do not match, nothing to change, a link already there or not there, a merge that was not made, an unknown source, a missing model)
+answers `Failed: <the reason>` at once and shows no approval card. The tool descriptions tell the model to write only what the person said or confirmed.
 
 A card with several lines (a merge) keeps its line breaks:
 
@@ -58,7 +37,7 @@ They are shown as 'Python' from now on. This can be undone.
 
 ## Approved changes
 
-A write tool never runs in the run that proposes it. The run ends with `RUN_FINISHED` whose `outcome` is
+A write tool never runs in the run that proposes it. The run first calls it with `dry_run: true`, and the answer is the card's `message`. The run ends with `RUN_FINISHED` whose `outcome` is
 `{"type": "interrupt", "interrupts": [{"id": <tool call id>, "reason": "tool_call", "toolCallId": <tool call id>, "message": <the exact change in words>}]}`,
 one interrupt per proposed write. assistant-ui shows each as a tool call waiting for approval, with `message` as the prompt, for example
 `Position 'Senior Engineer': title 'Senior Engineer' -> 'Staff Engineer'; started '2019-03' -> '2018-03'`.
@@ -67,6 +46,23 @@ The person's answer starts the next run: the same transcript (the assistant mess
 `resume: [{"interruptId": <id>, "status": "resolved", "payload": {"approved": true | false}}]`, one entry per interrupt. The server runs a write only when its
 entry is `resolved` with `payload.approved` exactly `true`, and the call is in the last assistant message. Every other open write call (a decline, `cancelled`,
 no entry, an entry for another id) is answered `Declined by the user.` and changes nothing. A run's `TOOL_CALL_RESULT` for an applied write is
-`Changed: <the same words>`. The model sees these answers as the tool results.
+`Changed: <the same words>`, from the same tool called with `dry_run: false`; the server checks the change again as it is then, so one that no longer fits answers `Failed:` and changes nothing. The model sees these answers as the tool results.
 
 The chat sidebar then refetches the career queries (`facts`, `graph`, `duplicates`, `sources`), so the career screen shows the change without a reload.
+
+## Screen context
+
+The sidebar sends the screen the person is on as `forwardedProps.route`. The server matches it against fixed routes and adds one line to the system message
+that names the tools to prefer. The model keeps every tool. Any other value, or none, adds nothing.
+
+| `route` | Line |
+|---|---|
+| `/documents` | `Screen: Documents. Prefer the document and saved-document tools.` |
+| `/documents/<id>` (`<id>` of 1 to 64 letters and digits, not `new`) | The same, and `Saved document <id> is open.` |
+| `/sources` | `Screen: Sources. Prefer the source tools.` |
+| `/career` | `Screen: Career. Prefer the fact tools.` |
+
+## Adding a file
+
+The attach button in the composer sends the picked file to `POST /api/import/file` (see [Import API](import-api.md); up to 10 MB), then starts a run whose last user message names the file
+and tells the model to check it with `get_source`. No path reaches the chat.

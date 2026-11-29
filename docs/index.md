@@ -14,6 +14,7 @@ The documentation follows the four Diataxis quadrants.
 - [Run the development servers](how-to/run-the-dev-servers.md)
 - [Run the tests](how-to/run-the-tests.md)
 - [Connect a model](how-to/connect-a-model.md)
+- [Connect an MCP client](how-to/connect-an-mcp-client.md)
 - [Override the writing rules](how-to/override-the-writing-rules.md)
 - [Store originals in S3](how-to/store-originals-in-s3.md)
 - [Bootstrap a SpecOps project](how-to/bootstrap-project.md)
@@ -27,6 +28,7 @@ The documentation follows the four Diataxis quadrants.
 - [Documents API](reference/documents-api.md)
 - [Saved documents API](reference/saved-documents-api.md)
 - [Chat API](reference/chat-api.md)
+- [MCP tools](reference/mcp-tools.md)
 - [SpecOps CLI](reference/cli.md)
 
 ## Explanation

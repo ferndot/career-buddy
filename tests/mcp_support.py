@@ -10,6 +10,7 @@ from pathlib import Path
 
 from anyio.from_thread import BlockingPortal, start_blocking_portal
 from mcp import Client, StdioServerParameters, types
+from mcp.client.stdio import stdio_client
 
 from career_buddy.composition import App, build_app, new_jobs
 from career_buddy.mcp_server.server import career_server
@@ -53,7 +54,9 @@ def career_mcp(data_dir: Path, command: list[str] = CLI) -> Iterator[McpClient]:
     server = StdioServerParameters(command=sys.executable, args=command,
                                    env={"CAREER_BUDDY_DATA": str(data_dir), "CAREER_BUDDY_KEY_STORE": "file"})
     with start_blocking_portal() as portal:
-        with portal.wrap_async_context_manager(Client(server, read_timeout_seconds=STARTUP_TIMEOUT_SECONDS)) as client:
+        # the original stderr: mutmut closes the stream `sys.stderr` was while it runs the tests, and the default is bound at import
+        transport = stdio_client(server, errlog=sys.__stderr__)
+        with portal.wrap_async_context_manager(Client(transport, read_timeout_seconds=STARTUP_TIMEOUT_SECONDS)) as client:
             yield McpClient(portal, client)
 
 
