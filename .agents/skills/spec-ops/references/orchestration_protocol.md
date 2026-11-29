@@ -115,7 +115,7 @@ Subagents must consult version-locked PMaC specifications in `docs/project/` in 
 1. **Persona Grounding** (`docs/project/user_stories/PERSONAS.md`): Identify target user archetypes and pain points.
 2. **Living PRDs** (`docs/project/product/accepted/*.md`): Verify checkable outcomes and business value commitments.
 3. **Executable User Stories** (`docs/project/user_stories/accepted/*.md`): Extract BDD Gherkin acceptance criteria (`Given ... When ... Then`).
-4. **Governing ADRs** (`docs/project/adrs/accepted/*.md`): Enforce non-negotiable architectural invariants (ADR-0002 file length, ADR-0003 frontdoor TDD, ADR-0005 backlog isolation, ADR-0007 bounded contexts, ADR-0009 property/mutation testing).
+4. **Governing ADRs** (`docs/project/adrs/accepted/*.md`): Enforce non-negotiable architectural invariants (ADR-0002 file length, ADR-0003 frontdoor TDD, ADR-0005 backlog isolation, ADR-0007 bounded contexts, ADR-0010 property/mutation testing).
 5. **Backlog & Priority** (`docs/project/backlog/refined/`, `PRIORITY.md`): Confirm dependencies and task boundaries.
 *Ground Truth Invariant*: Specs in `docs/project/` are the authoritative source of truth. Subagents must never introduce unapproved interfaces or circumvent documented invariants.
 
@@ -135,8 +135,8 @@ Tasks may only transition to `refined/` and enter active development when all 7 
 1. **Task Metadata Complete**: `id`, `title`, `status: Refined`, `target_bc`, and explicit dependencies.
 2. **Governing Artifacts Linked**: Reference PRD in `docs/project/product/accepted/`, Persona in `docs/project/user_stories/PERSONAS.md`, and governing ADRs in `docs/project/adrs/accepted/` are cited.
 3. **Executable BDD Specification**: Executable Gherkin scenarios verifiable without private mocks (ADR-0006).
-4. **Generative Property Invariants Identified**: Domain invariants identified for Hypothesis `@given(...)` testing (ADR-0009).
-5. **Mutation Testing Scope Defined**: Target domain modules identified with target >=80% mutant kill score under Mutmut (ADR-0009).
+4. **Generative Property Invariants Identified**: Domain invariants identified for Hypothesis `@given(...)` testing (ADR-0010).
+5. **Mutation Testing Scope Defined**: Target domain modules identified with target >=80% mutant kill score under Mutmut (ADR-0010).
 6. **INVEST Criteria Satisfied**: Validated as a thin vertical slice with files strictly <500 lines (ADR-0002).
 7. **Documentation Review**: Existing docs reviewed to prevent conflicting conventions.
 
@@ -144,8 +144,8 @@ Tasks may only transition to `refined/` and enter active development when all 7 
 Work is complete and ready for integration into `main` only when all 10 DoD rules pass:
 1. **Blackbox Frontdoor Verification**: 100% test pass rate verifying contracts with zero private mocks (ADR-0003).
 2. **Executable BDD Scenarios Passing**: All Gherkin acceptance criteria executed via pytest-bdd pass cleanly (ADR-0006).
-3. **Hypothesis Property Tests Passing**: Generative property tests verify invariants without shrinking failures (ADR-0009).
-4. **Mutmut Mutation Score Attained**: Target domain modules achieve >=80% mutant kill score (ADR-0009).
+3. **Hypothesis Property Tests Passing**: Generative property tests verify invariants without shrinking failures (ADR-0010).
+4. **Mutmut Mutation Score Attained**: Target domain modules achieve >=80% mutant kill score (ADR-0010).
 5. **Codebase Health Check**: `spec-ops health` reports 0 file limit violations (<500 lines), 0 warnings, and PRIORITY.md sync (ADR-0002).
 6. **Lockfile Integrity**: `uv lock --check` passes cleanly without unstaged dependency drifts.
 7. **Documentation Integrity (Diataxis)**: Reusable patterns documented in `docs/how-to/` or `docs/reference/` and docs build cleanly.

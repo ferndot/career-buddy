@@ -76,7 +76,7 @@ A **Sites** output option. A site has pages. Each page has versioned content, ca
 - Built on the folder target. Publish writes the same files, then `git add`, `git commit`, and `git push`.
 - Setting: a local folder that is already a git repo with its remote configured. The user sets this up once. Git's own credential helper handles authentication, so the app stores no tokens.
 - Refuses to publish if the working copy has uncommitted changes, or if the push is not a fast-forward. Never force-pushes.
-- Commit message: `Publish <site> v<n>`, where `n` is the site's publish counter (`publish_count` in the manifest), raised only by a publish that wrote files and pushed. If nothing changed, publish says so, makes no commit and uses no number.
+- Commit message: `Publish <site> v<n>`, where `n` is one more than the highest existing `v<n>` tag on the site repo. A successful publish creates that tag on the published commit (ADR-0016 point 8). If nothing changed, publish says so, makes no commit and creates no tag.
 - Publish is a confirmed action. The confirm dialog shows the plan and the commit message.
 - Two histories: app versions are the source of truth for editing. Git commits record what was published.
 - Caveat: a public repo makes the site and its history public. Use a dedicated repo.
@@ -108,15 +108,18 @@ Export planning is in `domain/site_export.py`. The folder and git adapters only 
 
 ## Storage
 
-Stored via the existing `ObjectStore`, under `sites/<site_id>/`. Key segments are uuids or numbers. File names never appear in keys.
+Each site is its own git repository in the data directory, never inside the source repo (ADR-0016). Pages are files; each commit is one version.
 
 ```
-sites/<site_id>/site.json                     # Site metadata incl. export target; written LAST as commit marker
-sites/<site_id>/pages/<page_id>/v/<n>.json    # one PageVersion, written once
-sites/<site_id>/publish-manifest.json         # files last written by publish, their path, publish_count
+sites/<site_id>/.git/                         # the repo; branch main; commit = version; tag v<n> = publish
+sites/<site_id>/site.json                     # site metadata, page list (id, file_name, title, description, visibility), export target
+sites/<site_id>/pages/<file_name>.html        # page HTML
+sites/<site_id>/pages/<file_name>.grapes.json # GrapesJS project JSON for exact reloads
+sites/<site_id>/publish-manifest.json         # files last written by a folder publish, and their target paths (ADR-0013)
 ```
 
-Append-only is enforced in `Sites`: a per-site lock, new versions always numbered head + 1 from `site.json` (a number at or below head is never written), and a `base_version` check that returns 409 on conflict. `ObjectStore.put` itself overwrites, so these checks are the only guard. A version file above the head (a crash before `site.json` was written) is ignored and overwritten by the next save (ADR-0011).
+
+Each site is a git repository (ADR-0016). Every change is one commit, so versions are append-only by construction: a per-site lock serialises writes, a `base_version` check returns 409 when the page changed since that commit, and a crash mid-commit leaves the previous commit as `HEAD`. Uncommitted working-tree changes are discarded on load (ADR-0016 point 10).
 
 Git working copies and the folder manifest live in the data directory, not in the repo.
 
@@ -212,21 +215,21 @@ Each slice is `target_bc: sites`, cites PRD-0002, and needs its own user story i
 | ID | Artifact |
 |---|---|
 | WEB-000a | This PRD, accepted (pending owner review). Job seeker persona added to `PERSONAS.md`. |
-| WEB-000b | ADR-0011 site storage and append-only versions. ADR-0012 GrapesJS core as the editor (supersedes, for Sites, the note in `plan-v2.md:307`). ADR-0013 export targets and publish confirmation. ADR-0014 career chat on AG-UI as a generic toolset. All Proposed. |
+| WEB-000b | ADR-0016 sites as git repositories (supersedes ADR-0011). ADR-0012 GrapesJS core as the editor (supersedes, for Sites, the note in `plan-v2.md:307`). ADR-0013 export targets and publish confirmation. ADR-0014 career chat on AG-UI as a generic toolset. All Proposed. |
 | WEB-000c | ADR-0009 numbering conflict fixed: AGENTS.md invariant 8, DoR items 4-5 and DoD items 3-4 now cite ADR-0010 (property-based and mutation testing). Still open: add `pytest-bdd` to dev dependencies. |
 
 ### Slices
 
 | ID | Slice | Extra ADRs |
 |---|---|---|
-| WEB-001 | Create a site. Open the editor. Edit in GrapesJS. Switch devices. Auto-save creates versions. Reload shows them. Includes the block-id round-trip spike. | 0011, 0012 |
-| WEB-002 | Pages sidebar: add, rename, switch. File-name uniqueness. Page details tab. | 0011 |
-| WEB-003 | History: list, preview, restore as a new version. Save-conflict dialog (Keep mine / Load version N). | 0011 |
-| WEB-004 | Show and hide pages. | 0011 |
+| WEB-001 | Create a site. Open the editor. Edit in GrapesJS. Switch devices. Auto-save creates versions. Reload shows them. Includes the block-id round-trip spike. | 0016, 0012 |
+| WEB-002 | Pages sidebar: add, rename, switch. File-name uniqueness. Page details tab. | 0016 |
+| WEB-003 | History: list, preview, restore as a new version. Save-conflict dialog (Keep mine / Load version N). | 0016 |
+| WEB-004 | Show and hide pages. | 0016 |
 | WEB-005 | Folder export target: site settings, plan view, manifest, confirmed publish. | 0013 |
 | WEB-006 | Git export target: dirty-tree and non-fast-forward refusals, commit and push, confirmed publish. | 0013 |
 | WEB-007a | Refactor the career chat into a generic toolset. Extract `ChatThread`. Existing chat tests unchanged. | 0009, 0014 |
-| WEB-007b | AI tab: `get_outline`, `get_block`, `apply_blocks`, grounded per block, one version per batch, Send disabled while dirty. | 0009, 0014 |
+| WEB-007b | AI tab: `get_outline`, `get_block`, `apply_blocks`, grounded per block, one version per batch, Send disabled while dirty. | 0010, 0014 |
 | WEB-008 | `generate_pages` with section-kind enum, the grounding accept loop, and server-side sanitizing. | 0009, 0014 |
 
 All slices are also governed by ADR-0010 (property-based and mutation testing) for the domain invariants above.
@@ -276,8 +279,8 @@ All decided by the design owner on 2026-11-19. None changes the scope the owner 
 | Q6 | Delete a page: hard or soft? | Decided | Not a separate concept. The app mirrors the target repo: deleting a page removes it from the site, and the next publish removes its file. Recovery is the git history of the target repo, not an in-app trash. Deletion is still confirmed. The app keeps no soft-delete state. |
 | Q7 | Approve AI changes, given that versions make them undoable? | Decided | Yes. Every mutating tool waits for approval, as in the career chat (ADR-0014). |
 | Q8 | Pages are frozen snapshots and don't follow fact edits. Add a regenerate action? | Decided | No regenerate action. Pages are snapshots; `generate_pages` makes a fresh page when wanted. |
-| Q9 | What is `n` in `Publish <site> v<n>`? | Decided | A site-level publish counter, `publish_count` in the publish manifest. Raised only after a publish writes files (folder) or pushes (git) (ADR-0013). |
-| Q10 | A version file left by a crash before `site.json` is written? | Decided | Garbage: ignored on load and overwritten by the next write of that number. The site always loads (ADR-0011). |
+| Q9 | What is `n` in `Publish <site> v<n>`? | Decided | One more than the highest `v<n>` tag on the site repo. A successful publish creates the tag (ADR-0016 point 8). |
+| Q10 | A version left by a crash mid-save? | Decided | Not possible as a partial version: a version is a git commit, and a crash leaves the previous commit as `HEAD` (ADR-0016). |
 | Q11 | Does a scripted test model count as a public frontdoor for the AI stories? | Decided | Yes. Only the provider's HTTP responses are faked; the connection, graph, tools, grounding, sanitizing and storage are real (ADR-0014). |
 | R1 | Canvas is a same-origin iframe and the app has no CSP | Decided | Server-side sanitizing of AI HTML; history previews in `<iframe sandbox>` without scripts or same-origin. CSP is a follow-up task outside this PRD (ADR-0012). |
 | R2 | Chat refactor changes a shipped feature | Decided | Existing chat tests must pass with no edits (US-0007). |

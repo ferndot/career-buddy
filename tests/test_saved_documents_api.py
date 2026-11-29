@@ -211,11 +211,22 @@ def test_deleting_removes_the_record_and_every_file(client: TestClient, tmp_path
     assert not [p for p in (tmp_path / "objects" / "documents" / gone["id"]).rglob("*") if p.is_file()]
 
 
-@pytest.mark.parametrize("doc_id", ["0" * 32, "abc", "A" * 32, "..", "..%2F..%2Fevents.jsonl", "0" * 31 + "g"])
+@pytest.mark.parametrize("doc_id", ["0" * 32, "abc", "A" * 32, "..", "0" * 31 + "g"])
 def test_unknown_or_malformed_ids_are_404(client: TestClient, doc_id: str) -> None:
     for tail in ("/file", "/content"):
         assert client.get(f"/api/saved-documents/{doc_id}{tail}").status_code == 404
     assert client.delete(f"/api/saved-documents/{doc_id}").status_code == 404
+
+
+def test_an_encoded_slash_id_never_serves_the_event_log(tmp_path: Path) -> None:
+    # The decoded path climbs out of /api, so the request never reaches the saved-documents routes; the UI shell answers instead.
+    client = open_client(tmp_path)
+    seed_jane(client)
+    log = (tmp_path / "events.jsonl").read_bytes()
+    assert log.strip()
+    for tail in ("/file", "/content", ""):
+        assert log.strip() not in client.get(f"/api/saved-documents/..%2F..%2Fevents.jsonl{tail}").content
+    client.__exit__(None, None, None)
 
 
 def test_an_unknown_template_is_404_and_nothing_is_stored(client: TestClient) -> None:
