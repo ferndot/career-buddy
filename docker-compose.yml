@@ -4,7 +4,8 @@ services:
     ports:
       - "127.0.0.1:8080:8000"     # open http://localhost:8080
     volumes:
-      - ./data:/data              # your facts, settings and saved keys live here, on the host
+      # your facts, settings and saved keys live here, on the host. Set CAREER_BUDDY_DATA_DIR in .env to use another folder.
+      - ${CAREER_BUDDY_DATA_DIR:-./data}:/data
     extra_hosts:
       - "host.docker.internal:host-gateway"   # lets the app reach Ollama or LM Studio on this computer, also on Linux
     environment:
