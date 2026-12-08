@@ -19,6 +19,10 @@ def main() -> None:
         from career_buddy.export_data import export
 
         raise SystemExit(export(sys.argv[2:]))
+    if sys.argv[1:][:1] == ["import"]:
+        from career_buddy.export_data import import_backup
+
+        raise SystemExit(import_backup(sys.argv[2:]))
     if sys.argv[1:] == ["mcp"]:
         from career_buddy.mcp_server.server import main as serve_mcp
 
