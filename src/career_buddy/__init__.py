@@ -15,6 +15,10 @@ def install_browser() -> int:
 def main() -> None:
     if sys.argv[1:] == ["install-browser"]:
         raise SystemExit(install_browser())
+    if sys.argv[1:][:1] == ["export"]:
+        from career_buddy.export_data import export
+
+        raise SystemExit(export(sys.argv[2:]))
     if sys.argv[1:] == ["mcp"]:
         from career_buddy.mcp_server.server import main as serve_mcp
 
